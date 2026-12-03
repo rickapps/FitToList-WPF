@@ -1,0 +1,63 @@
+# Fit To List (modern rewrite)
+
+Free, open-source (MIT) Windows desktop app for preparing photos for online listings:
+crop, rotate/straighten, flip, resize-to-fit, save a copy, next photo. Plus unattended batch resize.
+
+It's a rewrite of the 2000s MFC shareware app "Fit To List" (project name Cropper):
+https://github.com/rickapps/image-size-crop-rotate. A local clone is at `E:\Projects\Cropper`:
+read it there rather than fetching from GitHub. Its `hlp/` folder (Overview.htm, HowTo.htm)
+describes the original features and behaviours; use it as the feature reference, and the MFC
+sources (CropperDoc/CropperView, RotateDlg, BulkProcess etc.) for exact behaviour.
+The clone is owned by another Windows account, so git commands there need
+`git -c safe.directory=E:/Projects/cropper ...`. Treat it as read-only.
+
+## Decisions already made (don't revisit without reason)
+
+- **Stack:** C# / .NET 10 / WPF, MVVM via CommunityToolkit.Mvvm, DI via Microsoft.Extensions.DependencyInjection.
+- **Imaging:** Magick.NET (Q8) for load/edit/save (HEIC, WebP, AVIF, EXIF auto-orient). WPF/WIC only for on-screen preview.
+- **Free and open source:** none of the old registration/nag code (CRegisterDlg, CReminderDlg etc.) is carried over.
+- **Distribution (not set up yet):** self-contained x64 + ARM64 builds; Velopack Setup.exe on GitHub
+  Releases (direct link `releases/latest/download/...`), code signing via SignPath Foundation (free for OSS),
+  winget manifest, and Microsoft Store as MSIX (Store signs it).
+- **Settings:** JSON at `%LocalAppData%\FitToList\settings.json` (not the registry).
+
+## Layout
+
+- `src/FitToList.Core`: no WPF dependency; all image/file/batch logic; runs and tests on any OS.
+- `src/FitToList.Desktop`: WPF app (assembly name `FitToList`). Named Desktop, not App, to avoid a `FitToList.App.App` class/namespace clash.
+- `tests/FitToList.Core.Tests`: xUnit.
+- Package versions are centralised in `Directory.Packages.props`.
+
+## Conventions
+
+- Keep logic in Core and keep view models free of UI calls (use `IDialogService`).
+- Originals are never modified; output goes to the folder from `OutputFolderResolver`.
+- The preview `TransformGroup` in `ImageEditorView.xaml` and `MainViewModel.BuildOperations` must apply
+  edits in the same order (flips, then rotation) so the saved photo matches the preview.
+- Resize limits are orientation-agnostic (`ResizeCalculator.FitWithin`): 800×600 allows 600×800.
+
+## Status
+
+Builds cleanly (0 warnings) and all Core tests pass; NuGet packages are up to date (2026-12-03).
+
+Keep the repo on a local drive (`E:\Projects\FitToList-WPF`): Smart App Control blocks loading
+unsigned DLLs from network shares, so `dotnet test` fails there with
+"An Application Control policy has blocked this file".
+
+Done: Core (settings, output folder rules, photo listing, resize math, Magick processor, batch),
+main window shell (open folder / drag-drop / command line, file list, preview with EXIF orientation,
+next/prev, rotate 90°, mirror, flip, Save & Next, basic batch with confirmation).
+
+## Next steps (in order)
+
+1. Run the app and check the main window works.
+2. Crop rectangle (`Controls/CropAdorner`): drag/resize, keeps its size between photos, double-click =
+   crop + save + next. Map preview coordinates to image pixels (account for Uniform scaling and the
+   pending rotation/flip). Add a `CropOperation` to `BuildOperations`.
+3. Settings dialog (output folder kind + Browse, max size, units via `UnitConverter`, JPEG quality).
+4. Fine-rotate dialog (slider, live preview, grid overlay; optional auto-crop of white corners).
+5. Batch dialog with progress bar and Cancel (`CancellationTokenSource`); list failures.
+6. File list: thumbnails and processed/unprocessed status icons; show estimated download size per photo.
+7. Zoom / 100% view; HEIC preview fallback via Magick.NET; option to convert output to JPEG.
+8. Theme (light/dark), app icon, toolbar icons, help (Markdown on GitHub).
+9. Packaging: Velopack, SignPath, release workflow, winget, Store MSIX.

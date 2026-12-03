@@ -1,0 +1,24 @@
+Fit To List - Getting started in Visual Studio 2026
+====================================================
+
+1. Open FitToList.slnx (not the folder) so the projects and tests load properly.
+
+2. Set FitToList.Desktop as the startup project (right-click it in Solution Explorer
+   -> Set as Startup Project) before pressing F5.
+
+3. Run the tests from Test Explorer (Test -> Test Explorer).
+
+4. Update the NuGet packages: right-click the solution -> Manage NuGet Packages for
+   Solution -> Updates. The versions are kept in one place, Directory.Packages.props.
+
+5. Hot Reload works with WPF: you can edit XAML while the app runs and see the changes
+   right away, which helps a lot with layout.
+
+Notes
+-----
+- This scaffold was written on Linux and has never been compiled. Expect a few small
+  build errors on the first build.
+- CLAUDE.md records the design decisions and the prioritized next steps. Claude Code
+  reads it automatically when started in this folder.
+- Building directly on the synced drive can be slow or cause file-locking conflicts.
+  If that happens, copy the folder to a local disk, or push it to GitHub and clone it.

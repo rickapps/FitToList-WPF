@@ -1,0 +1,41 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore FitToList.slnx
+
+      - name: Build
+        run: dotnet build FitToList.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test FitToList.slnx --configuration Release --no-build
+
+      - name: Publish (self-contained, x64)
+        run: dotnet publish src/FitToList.Desktop/FitToList.Desktop.csproj -c Release -r win-x64 --self-contained -o publish/win-x64
+
+      - name: Publish (self-contained, ARM64)
+        run: dotnet publish src/FitToList.Desktop/FitToList.Desktop.csproj -c Release -r win-arm64 --self-contained -o publish/win-arm64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FitToList-win-x64
+          path: publish/win-x64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FitToList-win-arm64
+          path: publish/win-arm64

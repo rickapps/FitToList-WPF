@@ -1,0 +1,324 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using FitToList.Core.Batch;
+using FitToList.Core.Files;
+using FitToList.Core.Imaging;
+using FitToList.Core.Settings;
+using FitToList.Desktop.Services;
+
+namespace FitToList.Desktop.ViewModels;
+
+public partial class MainViewModel : ObservableObject
+{
+    private readonly SettingsStore _settingsStore;
+    private readonly IImageProcessor _processor;
+    private readonly OutputFolderResolver _outputResolver;
+    private readonly BatchProcessor _batchProcessor;
+    private readonly IDialogService _dialogs;
+    private AppSettings _settings;
+
+    public MainViewModel(
+        SettingsStore settingsStore,
+        IImageProcessor processor,
+        OutputFolderResolver outputResolver,
+        BatchProcessor batchProcessor,
+        IDialogService dialogs)
+    {
+        _settingsStore = settingsStore;
+        _processor = processor;
+        _outputResolver = outputResolver;
+        _batchProcessor = batchProcessor;
+        _dialogs = dialogs;
+        _settings = settingsStore.Load();
+    }
+
+    public ObservableCollection<PhotoItem> Photos { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(BatchResizeCommand))]
+    private string? _currentFolder;
+
+    [ObservableProperty]
+    private string? _outputFolder;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(NextCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PreviousCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveAndNextCommand))]
+    private PhotoItem? _currentPhoto;
+
+    [ObservableProperty]
+    private ImageSource? _previewImage;
+
+    // ---- Pending edits for the current photo, previewed via LayoutTransform ----
+
+    [ObservableProperty]
+    private double _rotationDegrees;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PreviewScaleX))]
+    private bool _isMirrored;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PreviewScaleY))]
+    private bool _isFlipped;
+
+    public double PreviewScaleX => IsMirrored ? -1 : 1;
+
+    public double PreviewScaleY => IsFlipped ? -1 : 1;
+
+    // TODO: crop rectangle (in image pixels) that persists between photos — see CLAUDE.md.
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveAndNextCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BatchResizeCommand))]
+    private bool _isBusy;
+
+    [ObservableProperty]
+    private string _statusText = "Open a folder of photos, or drag a photo onto this window.";
+
+    // ---- Opening photos ----
+
+    [RelayCommand]
+    private void OpenFolder()
+    {
+        if (_dialogs.PickFolder(CurrentFolder ?? _settings.SourceFolder) is { } folder)
+        {
+            LoadFolder(folder);
+        }
+    }
+
+    /// <summary>Opens a folder, or a photo's folder with that photo selected.</summary>
+    public void OpenPath(string path)
+    {
+        if (Directory.Exists(path))
+        {
+            LoadFolder(path);
+        }
+        else if (File.Exists(path))
+        {
+            var fullPath = Path.GetFullPath(path);
+            LoadFolder(Path.GetDirectoryName(fullPath)!);
+            CurrentPhoto = Photos.FirstOrDefault(
+                p => string.Equals(p.FullPath, fullPath, StringComparison.OrdinalIgnoreCase)) ?? CurrentPhoto;
+        }
+    }
+
+    private void LoadFolder(string folder)
+    {
+        Photos.Clear();
+        foreach (var path in PhotoFolder.EnumerateImages(folder))
+        {
+            Photos.Add(new PhotoItem(path));
+        }
+
+        CurrentFolder = folder;
+        _settings = _settings with { SourceFolder = folder };
+        _settingsStore.Save(_settings);
+        OutputFolder = TryResolveOutputFolder();
+
+        CurrentPhoto = Photos.FirstOrDefault();
+        StatusText = Photos.Count == 0
+            ? $"No supported photos in {folder}"
+            : $"{Photos.Count} photos in {folder}";
+    }
+
+    partial void OnCurrentPhotoChanged(PhotoItem? value)
+    {
+        ResetEdits();
+        PreviewImage = null;
+        if (value is null)
+        {
+            return;
+        }
+
+        try
+        {
+            PreviewImage = PreviewLoader.Load(value.FullPath);
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Could not open {value.Name}: {ex.Message}";
+        }
+    }
+
+    // ---- Navigation ----
+
+    private int CurrentIndex => CurrentPhoto is null ? -1 : Photos.IndexOf(CurrentPhoto);
+
+    private bool CanGoNext() => CurrentIndex >= 0 && CurrentIndex < Photos.Count - 1;
+
+    private bool CanGoPrevious() => CurrentIndex > 0;
+
+    [RelayCommand(CanExecute = nameof(CanGoNext))]
+    private void Next() => CurrentPhoto = Photos[CurrentIndex + 1];
+
+    [RelayCommand(CanExecute = nameof(CanGoPrevious))]
+    private void Previous() => CurrentPhoto = Photos[CurrentIndex - 1];
+
+    // ---- Edits ----
+
+    [RelayCommand]
+    private void RotateLeft() => RotationDegrees = (RotationDegrees + 270) % 360;
+
+    [RelayCommand]
+    private void RotateRight() => RotationDegrees = (RotationDegrees + 90) % 360;
+
+    [RelayCommand]
+    private void Mirror() => IsMirrored = !IsMirrored;
+
+    [RelayCommand]
+    private void Flip() => IsFlipped = !IsFlipped;
+
+    [RelayCommand]
+    private void ResetEdits()
+    {
+        RotationDegrees = 0;
+        IsMirrored = false;
+        IsFlipped = false;
+    }
+
+    /// <summary>
+    /// The order here must match the preview's TransformGroup in ImageEditorView.xaml
+    /// (flips first, then rotation) so the saved photo looks exactly like the preview.
+    /// </summary>
+    private List<ImageOperation> BuildOperations()
+    {
+        var operations = new List<ImageOperation>();
+        if (IsMirrored)
+        {
+            operations.Add(new FlipHorizontalOperation());
+        }
+
+        if (IsFlipped)
+        {
+            operations.Add(new FlipVerticalOperation());
+        }
+
+        if (RotationDegrees != 0)
+        {
+            operations.Add(new RotateOperation(RotationDegrees));
+        }
+
+        return operations;
+    }
+
+    // ---- Saving ----
+
+    private bool CanSave() => CurrentPhoto is not null && !IsBusy;
+
+    /// <summary>The legacy app's one-click workflow: apply edits, reduce, save a copy, move on.</summary>
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private async Task SaveAndNextAsync()
+    {
+        var photo = CurrentPhoto!;
+        var output = OutputFolder ?? TryResolveOutputFolder();
+        if (output is null)
+        {
+            return;
+        }
+
+        OutputFolder = output;
+        var request = new ProcessRequest(
+            photo.FullPath,
+            Path.Combine(output, photo.Name),
+            BuildOperations(),
+            _settings.ReduceImages ? _settings.MaxWidth : null,
+            _settings.ReduceImages ? _settings.MaxHeight : null,
+            _settings.JpegQuality);
+
+        IsBusy = true;
+        try
+        {
+            var result = await _processor.ProcessAsync(request);
+            StatusText = $"Saved {photo.Name} ({result.Width} × {result.Height}) to {output}";
+        }
+        catch (Exception ex)
+        {
+            _dialogs.ShowError("Could not save photo", $"{photo.Name}\n\n{ex.Message}");
+            return;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        if (CanGoNext())
+        {
+            Next();
+        }
+    }
+
+    private bool CanRunBatch() => CurrentFolder is not null && !IsBusy;
+
+    // TODO: dedicated BatchDialog with a progress bar and Cancel button.
+    [RelayCommand(CanExecute = nameof(CanRunBatch))]
+    private async Task BatchResizeAsync()
+    {
+        var output = OutputFolder ?? TryResolveOutputFolder();
+        if (output is null)
+        {
+            return;
+        }
+
+        if (!_dialogs.Confirm(
+                "Batch resize",
+                $"Reduce all {Photos.Count} photos to fit within {_settings.MaxWidth} × {_settings.MaxHeight} " +
+                $"and save the copies to:\n\n{output}\n\nYour originals will not be changed."))
+        {
+            return;
+        }
+
+        IsBusy = true;
+        var progress = new Progress<BatchProgress>(p =>
+            StatusText = $"Processing {p.Completed} of {p.Total}: {Path.GetFileName(p.CurrentFile)}");
+        try
+        {
+            var result = await _batchProcessor.RunAsync(
+                Photos.Select(p => p.FullPath).ToList(),
+                output,
+                _settings.MaxWidth,
+                _settings.MaxHeight,
+                _settings.JpegQuality,
+                progress);
+
+            StatusText = result.Failures.Count == 0
+                ? $"Batch complete: {result.Succeeded} photos saved to {output}"
+                : $"Batch complete: {result.Succeeded} saved, {result.Failures.Count} could not be processed";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    // ---- Settings ----
+
+    // TODO: SettingsDialog (output folder choice, max size, units, JPEG quality).
+    [RelayCommand]
+    private void OpenSettings() =>
+        _dialogs.ShowInfo(
+            "Settings",
+            $"The settings window isn't built yet.\n\nFor now, settings are stored in:\n{_settingsStore.FilePath}");
+
+    private string? TryResolveOutputFolder()
+    {
+        if (CurrentFolder is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return _outputResolver.Resolve(_settings, CurrentFolder);
+        }
+        catch (IOException ex)
+        {
+            StatusText = ex.Message;
+            return null;
+        }
+    }
+}

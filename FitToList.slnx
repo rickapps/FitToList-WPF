@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FitToList.Core/FitToList.Core.csproj" />
+    <Project Path="src/FitToList.Desktop/FitToList.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FitToList.Core.Tests/FitToList.Core.Tests.csproj" />
+  </Folder>
+</Solution>

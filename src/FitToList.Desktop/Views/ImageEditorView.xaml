@@ -1,0 +1,30 @@
+<UserControl x:Class="FitToList.Desktop.Views.ImageEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:FitToList.Desktop.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
+             d:DesignWidth="800" d:DesignHeight="600">
+
+    <Grid Background="{DynamicResource {x:Static SystemColors.AppWorkspaceBrushKey}}">
+        <!-- Fit-to-window view. TODO: zoom / 100% ("true size") mode inside a ScrollViewer. -->
+        <Image Source="{Binding PreviewImage}"
+               Stretch="Uniform"
+               StretchDirection="DownOnly"
+               Margin="12"
+               RenderOptions.BitmapScalingMode="HighQuality">
+            <Image.LayoutTransform>
+                <!-- Order matters: must match MainViewModel.BuildOperations (flips, then rotation). -->
+                <TransformGroup>
+                    <ScaleTransform ScaleX="{Binding PreviewScaleX}" ScaleY="{Binding PreviewScaleY}" />
+                    <RotateTransform Angle="{Binding RotationDegrees}" />
+                </TransformGroup>
+            </Image.LayoutTransform>
+        </Image>
+
+        <!-- TODO: CropAdorner — a draggable, resizable rectangle over the image that keeps its
+             size between photos; double-click inside it = crop, save and go to the next photo. -->
+    </Grid>
+</UserControl>
