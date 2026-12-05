@@ -58,16 +58,20 @@ Done: Core (settings, output folder rules, photo listing, resize math, Magick pr
 main window shell (open folder / drag-drop / command line, file list, preview with EXIF orientation,
 next/prev, rotate 90°, mirror, flip, Save & Next, basic batch with confirmation).
 
+Ran the app against `SampleImages` (2026-12-05): opening by command line, the file list, previews of
+every sample format (including all eight EXIF orientations and 400 dpi scans), the corrupt-file
+message and next/prev all work. Not yet tried in the app: rotate, mirror, flip, Reset, Save & Next, batch.
+
 ## Next steps (in order)
 
-1. Run the app and check the main window works.
-2. Crop rectangle (`Controls/CropAdorner`): drag/resize, keeps its size between photos, double-click =
+1. Crop rectangle (`Controls/CropAdorner`): drag/resize, keeps its size between photos, double-click =
    crop + save + next. Map preview coordinates to image pixels (account for Uniform scaling and the
-   pending rotation/flip). Add a `CropOperation` to `BuildOperations`.
-3. Settings dialog (output folder kind + Browse, max size, units via `UnitConverter`, JPEG quality).
-4. Fine-rotate dialog (slider, live preview, grid overlay; optional auto-crop of white corners).
-5. Batch dialog with progress bar and Cancel (`CancellationTokenSource`); list failures.
-6. File list: thumbnails and processed/unprocessed status icons; show estimated download size per photo.
-7. Zoom / 100% view; HEIC preview fallback via Magick.NET; option to convert output to JPEG.
-8. Theme (light/dark), app icon, toolbar icons, help (Markdown on GitHub).
-9. Packaging: Velopack, SignPath, release workflow, winget, Store MSIX.
+   pending rotation/flip). Add a `CropOperation` to `BuildOperations`. `CropOperation` coordinates are
+   in the upright (EXIF-oriented) picture; `Process_CropsInUprightCoordinates` covers the saving side.
+2. Settings dialog (output folder kind + Browse, max size, units via `UnitConverter`, JPEG quality).
+3. Fine-rotate dialog (slider, live preview, grid overlay; optional auto-crop of white corners).
+4. Batch dialog with progress bar and Cancel (`CancellationTokenSource`); list failures.
+5. File list: thumbnails and processed/unprocessed status icons; show estimated download size per photo.
+6. Zoom / 100% view; HEIC preview fallback via Magick.NET; option to convert output to JPEG.
+7. Theme (light/dark), app icon, toolbar icons, help (Markdown on GitHub).
+8. Packaging: Velopack, SignPath, release workflow, winget, Store MSIX.
