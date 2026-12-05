@@ -34,6 +34,9 @@ The clone is owned by another Windows account, so git commands there need
 - Originals are never modified; output goes to the folder from `OutputFolderResolver`.
 - The preview `TransformGroup` in `ImageEditorView.xaml` and `MainViewModel.BuildOperations` must apply
   edits in the same order (flips, then rotation) so the saved photo matches the preview.
+- The crop is drawn on the picture as shown (after flips and rotation), so `BuildOperations` adds it last,
+  as a `RelativeCropOperation` (fractions 0–1; the processor converts to pixels of the real image).
+  It is kept between photos (stored as fractions, so it covers the same area on same-sized photos).
 - Resize limits are orientation-agnostic (`ResizeCalculator.FitWithin`): 800×600 allows 600×800.
 
 ## Test images
@@ -57,7 +60,9 @@ command-line build of the test DLL. Workaround: rebuild in Visual Studio, then r
 
 Done: Core (settings, output folder rules, photo listing, resize math, Magick processor, batch),
 main window shell (open folder / drag-drop / command line, file list, preview with EXIF orientation,
-next/prev, rotate 90°, mirror, flip, Save & Next, basic batch with confirmation).
+next/prev, rotate 90°, mirror, flip, Save & Next, basic batch with confirmation), crop rectangle
+(`Controls/CropOverlay`: drag to draw/resize/move, click outside or Esc clears, double-click = crop + save
++ next, crop size in pixels in the status bar).
 
 Ran the app against `SampleImages` (2026-12-05): opening by command line, the file list, previews of
 every sample format (including all eight EXIF orientations and 400 dpi scans), the corrupt-file
@@ -69,18 +74,15 @@ Known rough edges found in that run (not fixed yet):
 - Saving an animated GIF with edits keeps only the first frame (no edits = copied unchanged, still animated).
 - Save & Next is enabled on a photo that failed to load; it then shows ImageMagick's raw error and full path.
 - "Saved ..." status is replaced at once when the next photo fails to load.
-- Copied-unchanged JPEGs keep their EXIF orientation tag (correct, but some sites ignore the tag).
+- Copied-unchanged JPEGs keep their EXIF orientation tag (correct, but some sites ignore the tag), and the
+  "Saved ... (W × H)" message shows their stored size, which is swapped for orientations 5–8.
 
 ## Next steps (in order)
 
-1. Crop rectangle (`Controls/CropAdorner`): drag/resize, keeps its size between photos, double-click =
-   crop + save + next. Map preview coordinates to image pixels (account for Uniform scaling and the
-   pending rotation/flip). Add a `CropOperation` to `BuildOperations`. `CropOperation` coordinates are
-   in the upright (EXIF-oriented) picture; `Process_CropsInUprightCoordinates` covers the saving side.
-2. Settings dialog (output folder kind + Browse, max size, units via `UnitConverter`, JPEG quality).
-3. Fine-rotate dialog (slider, live preview, grid overlay; optional auto-crop of white corners).
-4. Batch dialog with progress bar and Cancel (`CancellationTokenSource`); list failures.
-5. File list: thumbnails and processed/unprocessed status icons; show estimated download size per photo.
-6. Zoom / 100% view; HEIC preview fallback via Magick.NET; option to convert output to JPEG.
-7. Theme (light/dark), app icon, toolbar icons, help (Markdown on GitHub).
-8. Packaging: Velopack, SignPath, release workflow, winget, Store MSIX.
+1. Settings dialog (output folder kind + Browse, max size, units via `UnitConverter`, JPEG quality).
+2. Fine-rotate dialog (slider, live preview, grid overlay; optional auto-crop of white corners).
+3. Batch dialog with progress bar and Cancel (`CancellationTokenSource`); list failures.
+4. File list: thumbnails and processed/unprocessed status icons; show estimated download size per photo.
+5. Zoom / 100% view; HEIC preview fallback via Magick.NET; option to convert output to JPEG.
+6. Theme (light/dark), app icon, toolbar icons, help (Markdown on GitHub).
+7. Packaging: Velopack, SignPath, release workflow, winget, Store MSIX.

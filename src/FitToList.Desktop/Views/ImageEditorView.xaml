@@ -4,27 +4,32 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:FitToList.Desktop.ViewModels"
+             xmlns:controls="clr-namespace:FitToList.Desktop.Controls"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
              d:DesignWidth="800" d:DesignHeight="600">
 
     <Grid Background="{DynamicResource {x:Static SystemColors.AppWorkspaceBrushKey}}">
-        <!-- Fit-to-window view. TODO: zoom / 100% ("true size") mode inside a ScrollViewer. -->
-        <Image Source="{Binding PreviewImage}"
-               Stretch="Uniform"
-               StretchDirection="DownOnly"
-               Margin="12"
-               RenderOptions.BitmapScalingMode="HighQuality">
-            <Image.LayoutTransform>
-                <!-- Order matters: must match MainViewModel.BuildOperations (flips, then rotation). -->
-                <TransformGroup>
-                    <ScaleTransform ScaleX="{Binding PreviewScaleX}" ScaleY="{Binding PreviewScaleY}" />
-                    <RotateTransform Angle="{Binding RotationDegrees}" />
-                </TransformGroup>
-            </Image.LayoutTransform>
-        </Image>
+        <!-- Fit-to-window view. TODO: zoom / 100% ("true size") mode inside a ScrollViewer.
+             This inner grid sizes itself to the displayed (rotated/flipped) picture, so the crop overlay
+             lies exactly over it and its coordinates are those of the picture as shown. -->
+        <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12">
+            <Image Source="{Binding PreviewImage}"
+                   Stretch="Uniform"
+                   StretchDirection="DownOnly"
+                   RenderOptions.BitmapScalingMode="HighQuality">
+                <Image.LayoutTransform>
+                    <!-- Order matters: must match MainViewModel.BuildOperations (flips, then rotation). -->
+                    <TransformGroup>
+                        <ScaleTransform ScaleX="{Binding PreviewScaleX}" ScaleY="{Binding PreviewScaleY}" />
+                        <RotateTransform Angle="{Binding RotationDegrees}" />
+                    </TransformGroup>
+                </Image.LayoutTransform>
+            </Image>
 
-        <!-- TODO: CropAdorner — a draggable, resizable rectangle over the image that keeps its
-             size between photos; double-click inside it = crop, save and go to the next photo. -->
+            <!-- Crop rectangle: drag to draw, resize or move; double-click = crop + save + next. -->
+            <controls:CropOverlay Selection="{Binding CropSelection}"
+                                  DoubleClickCommand="{Binding SaveAndNextCommand}" />
+        </Grid>
     </Grid>
 </UserControl>

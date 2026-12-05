@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -51,11 +52,13 @@ public partial class MainViewModel : ObservableObject
     private PhotoItem? _currentPhoto;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CropSizeText))]
     private ImageSource? _previewImage;
 
     // ---- Pending edits for the current photo, previewed via LayoutTransform ----
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CropSizeText))]
     private double _rotationDegrees;
 
     [ObservableProperty]
@@ -70,7 +73,53 @@ public partial class MainViewModel : ObservableObject
 
     public double PreviewScaleY => IsFlipped ? -1 : 1;
 
-    // TODO: crop rectangle (in image pixels) that persists between photos — see CLAUDE.md.
+    /// <summary>
+    /// The crop rectangle as fractions (0–1) of the picture as shown, i.e. after the pending flips and
+    /// rotation; Rect.Empty for none. Unlike the other edits it is kept when moving to the next photo,
+    /// so a run of similar photos can be cropped alike (as in the original app).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CropSizeText))]
+    [NotifyCanExecuteChangedFor(nameof(ClearCropCommand))]
+    private Rect _cropSelection = Rect.Empty;
+
+    /// <summary>Size of the crop in pixels of the full photo, for the status bar.</summary>
+    public string CropSizeText
+    {
+        get
+        {
+            if (CropArea() is not { } area)
+            {
+                return "No crop";
+            }
+
+            var (width, height) = DisplayedPixelSize();
+            var pixels = area.ToPixels(width, height);
+            return $"Crop: {pixels.Width} × {pixels.Height}";
+        }
+    }
+
+    private RelativeRect? CropArea() => CropSelection.IsEmpty || PreviewImage is null
+        ? null
+        : new RelativeRect(CropSelection.X, CropSelection.Y, CropSelection.Width, CropSelection.Height);
+
+    /// <summary>Pixel size of the picture as shown: the upright photo, turned by the pending rotation.</summary>
+    private (int Width, int Height) DisplayedPixelSize()
+    {
+        if (PreviewImage is not System.Windows.Media.Imaging.BitmapSource bitmap)
+        {
+            return (0, 0);
+        }
+
+        return RotationDegrees % 180 == 0
+            ? (bitmap.PixelWidth, bitmap.PixelHeight)
+            : (bitmap.PixelHeight, bitmap.PixelWidth);
+    }
+
+    private bool HasCrop() => !CropSelection.IsEmpty;
+
+    [RelayCommand(CanExecute = nameof(HasCrop))]
+    private void ClearCrop() => CropSelection = Rect.Empty;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveAndNextCommand))]
@@ -198,6 +247,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>
     /// The order here must match the preview's TransformGroup in ImageEditorView.xaml
     /// (flips first, then rotation) so the saved photo looks exactly like the preview.
+    /// The crop comes last because the crop rectangle is drawn over that transformed preview.
     /// </summary>
     private List<ImageOperation> BuildOperations()
     {
@@ -215,6 +265,12 @@ public partial class MainViewModel : ObservableObject
         if (RotationDegrees != 0)
         {
             operations.Add(new RotateOperation(RotationDegrees));
+        }
+
+        // Last: the rectangle was drawn on the picture as shown, after the flips and rotation.
+        if (CropArea() is { } crop)
+        {
+            operations.Add(new RelativeCropOperation(crop));
         }
 
         return operations;

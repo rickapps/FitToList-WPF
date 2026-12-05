@@ -66,6 +66,19 @@ public sealed class MagickImageProcessorOrientationTests : IDisposable
         AssertQuadrants(output, TopRight, TopRight, TopRight, TopRight);
     }
 
+    [Fact]
+    public async Task Process_RelativeCropAfterRotation_CropsThePictureAsShown()
+    {
+        // Upright 80×40, turned clockwise to 40×80: blue | red on top, white | lime below.
+        var source = WriteStoredPhoto(Orientation.RightTop);
+
+        var (result, output) = await ProcessAsync(
+            source, new RotateOperation(90), new RelativeCropOperation(new RelativeRect(0, 0, 1, 0.5)));
+
+        Assert.Equal((Height, Width / 2), (result.Width, result.Height));
+        AssertQuadrants(output, BottomLeft, TopLeft, BottomLeft, TopLeft);
+    }
+
     /// <summary>
     /// Writes the upright picture the way a camera would: pixels transformed, plus the tag that undoes it.
     /// </summary>

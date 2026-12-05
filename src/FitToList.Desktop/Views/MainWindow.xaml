@@ -18,6 +18,7 @@
         <KeyBinding Modifiers="Control" Key="L" Command="{Binding RotateLeftCommand}" />
         <KeyBinding Modifiers="Control" Key="R" Command="{Binding RotateRightCommand}" />
         <KeyBinding Modifiers="Control" Key="S" Command="{Binding SaveAndNextCommand}" />
+        <KeyBinding Key="Escape" Command="{Binding ClearCropCommand}" />
     </Window.InputBindings>
 
     <DockPanel>
@@ -46,6 +47,9 @@
         <StatusBar DockPanel.Dock="Bottom">
             <StatusBarItem>
                 <TextBlock Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
+            </StatusBarItem>
+            <StatusBarItem DockPanel.Dock="Right">
+                <TextBlock Text="{Binding CropSizeText}" Margin="12,0" />
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
                 <TextBlock Text="{Binding OutputFolder, StringFormat='Saving to: {0}'}" />

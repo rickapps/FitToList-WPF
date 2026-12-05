@@ -53,9 +53,11 @@ public sealed class MagickImageProcessor : IImageProcessor
         switch (operation)
         {
             case CropOperation crop:
-                var area = crop.Area;
-                image.Crop(new MagickGeometry(area.X, area.Y, (uint)area.Width, (uint)area.Height));
-                image.ResetPage();
+                Crop(image, crop.Area);
+                break;
+
+            case RelativeCropOperation crop:
+                Crop(image, crop.Area.ToPixels((int)image.Width, (int)image.Height));
                 break;
 
             case RotateOperation rotate:
@@ -75,6 +77,15 @@ public sealed class MagickImageProcessor : IImageProcessor
             default:
                 throw new NotSupportedException($"Unknown image operation: {operation.GetType().Name}");
         }
+    }
+
+    private static void Crop(MagickImage image, PixelRect area)
+    {
+        // ImageMagick crops relative to the virtual canvas, which a rotation can offset;
+        // drop it first so the area is relative to the visible picture.
+        image.ResetPage();
+        image.Crop(new MagickGeometry(area.X, area.Y, (uint)area.Width, (uint)area.Height));
+        image.ResetPage();
     }
 
     /// <summary>
