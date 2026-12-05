@@ -36,6 +36,13 @@ The clone is owned by another Windows account, so git commands there need
   edits in the same order (flips, then rotation) so the saved photo matches the preview.
 - Resize limits are orientation-agnostic (`ResizeCalculator.FitWithin`): 800×600 allows 600×800.
 
+## Test images
+
+`SampleImages/` is local test data only: it's in `.gitignore`, never commit it. It holds HEIC, JPEG,
+TIFF, animated and still GIF, a corrupt `badimage.jpg`, an `EmptyFolder` (for drag/drop) and
+`Orientation/orientation-1..8.jpg` (one per EXIF orientation tag; each should display upright).
+Recreate those with `dotnet run tools/MakeOrientationSamples.cs -- <upright photo> SampleImages/Orientation`.
+
 ## Status
 
 Builds cleanly (0 warnings) and all Core tests pass; NuGet packages are up to date (2026-12-03).
