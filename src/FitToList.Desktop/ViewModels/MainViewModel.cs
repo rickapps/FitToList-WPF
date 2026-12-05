@@ -238,7 +238,7 @@ public partial class MainViewModel : ObservableObject
         OutputFolder = output;
         var request = new ProcessRequest(
             photo.FullPath,
-            Path.Combine(output, photo.Name),
+            Path.Combine(output, PhotoFolder.OutputFileName(photo.FullPath)),
             BuildOperations(),
             _settings.ReduceImages ? _settings.MaxWidth : null,
             _settings.ReduceImages ? _settings.MaxHeight : null,
@@ -248,7 +248,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var result = await _processor.ProcessAsync(request);
-            StatusText = $"Saved {photo.Name} ({result.Width} × {result.Height}) to {output}";
+            StatusText = $"Saved {PhotoFolder.OutputFileName(photo.FullPath)} ({result.Width} × {result.Height}) to {output}";
         }
         catch (Exception ex)
         {

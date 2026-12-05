@@ -52,7 +52,8 @@ has blocked this file". It blocks loading DLLs from network shares (so keep the 
 drive, `E:\Projects\FitToList-WPF`), and on 2026-12-05 it also blocked a fresh command-line build of
 the app (`FitToList.exe`, and `FitToList.dll` via `dotnet`) on that local drive, while `dotnet test`
 still worked. A rebuild from Visual Studio produced files it let run. Blocks are logged in Event
-Viewer under Microsoft-Windows-CodeIntegrity/Operational (event 3077).
+Viewer under Microsoft-Windows-CodeIntegrity/Operational (event 3077). Later that day it also blocked a
+command-line build of the test DLL. Workaround: rebuild in Visual Studio, then run `dotnet test --no-build`.
 
 Done: Core (settings, output folder rules, photo listing, resize math, Magick processor, batch),
 main window shell (open folder / drag-drop / command line, file list, preview with EXIF orientation,
@@ -60,7 +61,15 @@ next/prev, rotate 90°, mirror, flip, Save & Next, basic batch with confirmation
 
 Ran the app against `SampleImages` (2026-12-05): opening by command line, the file list, previews of
 every sample format (including all eight EXIF orientations and 400 dpi scans), the corrupt-file
-message and next/prev all work. Not yet tried in the app: rotate, mirror, flip, Reset, Save & Next, batch.
+message and next/prev all work. Later the same day, driven through UI Automation, rotate left/right, mirror,
+flip, Reset, Save & Next and batch also worked; each saved copy matched its preview (including EXIF-rotated
+photos). Magick.NET can't write HEIC, so HEIC/HEIF copies are saved as .jpg (`PhotoFolder.OutputFileName`).
+
+Known rough edges found in that run (not fixed yet):
+- Saving an animated GIF with edits keeps only the first frame (no edits = copied unchanged, still animated).
+- Save & Next is enabled on a photo that failed to load; it then shows ImageMagick's raw error and full path.
+- "Saved ..." status is replaced at once when the next photo fails to load.
+- Copied-unchanged JPEGs keep their EXIF orientation tag (correct, but some sites ignore the tag).
 
 ## Next steps (in order)
 

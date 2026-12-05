@@ -28,4 +28,15 @@ public sealed class PhotoFolderTests : IDisposable
     {
         Assert.Empty(PhotoFolder.EnumerateImages(_folder));
     }
+
+    [Theory]
+    [InlineData("photos/IMG_1.heic", "IMG_1.jpg")]
+    [InlineData("photos/IMG_2.HEIF", "IMG_2.jpg")]
+    [InlineData("photos/a.jpg", "a.jpg")]
+    [InlineData("photos/b.webp", "b.webp")]
+    [InlineData("photos/c.tiff", "c.tiff")]
+    public void OutputFileName_ConvertsFormatsWeCannotWriteToJpeg(string source, string expected)
+    {
+        Assert.Equal(expected, PhotoFolder.OutputFileName(source));
+    }
 }

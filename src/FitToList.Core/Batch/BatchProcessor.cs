@@ -1,3 +1,4 @@
+using FitToList.Core.Files;
 using FitToList.Core.Imaging;
 
 namespace FitToList.Core.Batch;
@@ -28,10 +29,10 @@ public sealed class BatchProcessor(IImageProcessor processor)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // TODO: setting to convert HEIC/WebP etc. to .jpg for sites that only accept JPEG.
+            // TODO: setting to convert WebP, PNG etc. to .jpg too, for sites that only accept JPEG.
             var request = new ProcessRequest(
                 file,
-                Path.Combine(outputFolder, Path.GetFileName(file)),
+                Path.Combine(outputFolder, PhotoFolder.OutputFileName(file)),
                 Operations: [],
                 maxWidth,
                 maxHeight,
