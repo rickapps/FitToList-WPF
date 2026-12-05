@@ -120,10 +120,9 @@ public partial class MainViewModel : ObservableObject
         _settingsStore.Save(_settings);
         OutputFolder = TryResolveOutputFolder();
 
-        CurrentPhoto = Photos.FirstOrDefault();
-        StatusText = Photos.Count == 0
-            ? $"No supported photos in {folder}"
-            : $"{Photos.Count} photos in {folder}";
+        _showingLoadError = false;
+        StatusText = FolderSummary();
+        CurrentPhoto = Photos.FirstOrDefault(); // replaces the summary if this photo can't be opened
     }
 
     partial void OnCurrentPhotoChanged(PhotoItem? value)
@@ -138,12 +137,27 @@ public partial class MainViewModel : ObservableObject
         try
         {
             PreviewImage = PreviewLoader.Load(value.FullPath);
+
+            // Don't leave the previous photo's load error showing. Other messages (e.g. "Saved ...")
+            // are kept, since Save & Next moves to the next photo right after setting them.
+            if (_showingLoadError)
+            {
+                StatusText = FolderSummary();
+                _showingLoadError = false;
+            }
         }
         catch (Exception ex)
         {
             StatusText = $"Could not open {value.Name}: {ex.Message}";
+            _showingLoadError = true;
         }
     }
+
+    private bool _showingLoadError;
+
+    private string FolderSummary() => Photos.Count == 0
+        ? $"No supported photos in {CurrentFolder}"
+        : $"{Photos.Count} photos in {CurrentFolder}";
 
     // ---- Navigation ----
 

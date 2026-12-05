@@ -47,9 +47,12 @@ Recreate those with `dotnet run tools/MakeOrientationSamples.cs -- <upright phot
 
 Builds cleanly (0 warnings) and all Core tests pass; NuGet packages are up to date (2026-12-03).
 
-Keep the repo on a local drive (`E:\Projects\FitToList-WPF`): Smart App Control blocks loading
-unsigned DLLs from network shares, so `dotnet test` fails there with
-"An Application Control policy has blocked this file".
+Smart App Control is on and can block unsigned build output with "An Application Control policy
+has blocked this file". It blocks loading DLLs from network shares (so keep the repo on a local
+drive, `E:\Projects\FitToList-WPF`), and on 2026-12-05 it also blocked a fresh command-line build of
+the app (`FitToList.exe`, and `FitToList.dll` via `dotnet`) on that local drive, while `dotnet test`
+still worked. A rebuild from Visual Studio produced files it let run. Blocks are logged in Event
+Viewer under Microsoft-Windows-CodeIntegrity/Operational (event 3077).
 
 Done: Core (settings, output folder rules, photo listing, resize math, Magick processor, batch),
 main window shell (open folder / drag-drop / command line, file list, preview with EXIF orientation,
