@@ -72,8 +72,6 @@ photos). Magick.NET can't write HEIC, so HEIC/HEIF copies are saved as .jpg (`Ph
 
 Known rough edges found in that run (not fixed yet):
 - Saving an animated GIF with edits keeps only the first frame (no edits = copied unchanged, still animated).
-- Save & Next is enabled on a photo that failed to load; it then shows ImageMagick's raw error and full path.
-- "Saved ..." status is replaced at once when the next photo fails to load.
 - Copied-unchanged JPEGs keep their EXIF orientation tag (correct, but some sites ignore the tag), and the
   "Saved ... (W × H)" message shows their stored size, which is swapped for orientations 5–8.
 

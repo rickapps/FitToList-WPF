@@ -53,6 +53,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CropSizeText))]
+    [NotifyCanExecuteChangedFor(nameof(SaveAndNextCommand))]
     private ImageSource? _previewImage;
 
     // ---- Pending edits for the current photo, previewed via LayoutTransform ----
@@ -278,7 +279,8 @@ public partial class MainViewModel : ObservableObject
 
     // ---- Saving ----
 
-    private bool CanSave() => CurrentPhoto is not null && !IsBusy;
+    // No preview means the photo failed to load, so saving it would only fail too.
+    private bool CanSave() => CurrentPhoto is not null && PreviewImage is not null && !IsBusy;
 
     /// <summary>The legacy app's one-click workflow: apply edits, reduce, save a copy, move on.</summary>
     [RelayCommand(CanExecute = nameof(CanSave))]
@@ -300,11 +302,13 @@ public partial class MainViewModel : ObservableObject
             _settings.ReduceImages ? _settings.MaxHeight : null,
             _settings.JpegQuality);
 
+        string saved;
         IsBusy = true;
         try
         {
             var result = await _processor.ProcessAsync(request);
-            StatusText = $"Saved {PhotoFolder.OutputFileName(photo.FullPath)} ({result.Width} × {result.Height}) to {output}";
+            saved = $"Saved {PhotoFolder.OutputFileName(photo.FullPath)} ({result.Width} × {result.Height}) to {output}";
+            StatusText = saved;
         }
         catch (Exception ex)
         {
@@ -319,6 +323,12 @@ public partial class MainViewModel : ObservableObject
         if (CanGoNext())
         {
             Next();
+
+            // Keep the confirmation visible if the next photo can't be opened.
+            if (_showingLoadError)
+            {
+                StatusText = $"{saved}. {StatusText}";
+            }
         }
     }
 
