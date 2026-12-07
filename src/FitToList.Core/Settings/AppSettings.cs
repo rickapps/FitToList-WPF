@@ -36,6 +36,12 @@ public sealed record AppSettings
     /// <summary>Reduce photos larger than the maximum size (old key: Resize).</summary>
     public bool ReduceImages { get; init; } = true;
 
+    /// <summary>Smallest maximum width or height the settings allow, in pixels.</summary>
+    public const int MinSizeLimit = 16;
+
+    /// <summary>Largest maximum width or height the settings allow, in pixels.</summary>
+    public const int MaxSizeLimit = 20000;
+
     /// <summary>Maximum size in pixels. Orientation-agnostic: 800 × 600 also allows 600 × 800.</summary>
     public int MaxWidth { get; init; } = 800;
 

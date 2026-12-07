@@ -62,7 +62,9 @@ Done: Core (settings, output folder rules, photo listing, resize math, Magick pr
 main window shell (open folder / drag-drop / command line, file list, preview with EXIF orientation,
 next/prev, rotate 90°, mirror, flip, Save & Next, basic batch with confirmation), crop rectangle
 (`Controls/CropOverlay`: drag to draw/resize/move, click outside or Esc clears, double-click = crop + save
-+ next, crop size in pixels in the status bar).
++ next, crop size in pixels in the status bar), Settings dialog (`Views/SettingsWindow`, `SettingsViewModel`:
+save location + Browse, reduce on/off, max size in px/in/cm at 96 dpi, JPEG quality, Restore defaults;
+sizes are held in pixels so switching units doesn't drift; OK is disabled while a value is invalid).
 
 Ran the app against `SampleImages` (2026-12-05): opening by command line, the file list, previews of
 every sample format (including all eight EXIF orientations and 400 dpi scans), the corrupt-file
@@ -77,10 +79,9 @@ Known rough edges found in that run (not fixed yet):
 
 ## Next steps (in order)
 
-1. Settings dialog (output folder kind + Browse, max size, units via `UnitConverter`, JPEG quality).
-2. Fine-rotate dialog (slider, live preview, grid overlay; optional auto-crop of white corners).
-3. Batch dialog with progress bar and Cancel (`CancellationTokenSource`); list failures.
-4. File list: thumbnails and processed/unprocessed status icons; show estimated download size per photo.
-5. Zoom / 100% view; HEIC preview fallback via Magick.NET; option to convert output to JPEG.
-6. Theme (light/dark), app icon, toolbar icons, help (Markdown on GitHub).
-7. Packaging: Velopack, SignPath, release workflow, winget, Store MSIX.
+1. Fine-rotate dialog (slider, live preview, grid overlay; optional auto-crop of white corners).
+2. Batch dialog with progress bar and Cancel (`CancellationTokenSource`); list failures.
+3. File list: thumbnails and processed/unprocessed status icons; show estimated download size per photo.
+4. Zoom / 100% view; HEIC preview fallback via Magick.NET; option to convert output to JPEG.
+5. Theme (light/dark), app icon, toolbar icons, help (Markdown on GitHub).
+6. Packaging: Velopack, SignPath, release workflow, winget, Store MSIX.

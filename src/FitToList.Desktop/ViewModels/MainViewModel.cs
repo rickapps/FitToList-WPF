@@ -377,12 +377,19 @@ public partial class MainViewModel : ObservableObject
 
     // ---- Settings ----
 
-    // TODO: SettingsDialog (output folder choice, max size, units, JPEG quality).
     [RelayCommand]
-    private void OpenSettings() =>
-        _dialogs.ShowInfo(
-            "Settings",
-            $"The settings window isn't built yet.\n\nFor now, settings are stored in:\n{_settingsStore.FilePath}");
+    private void OpenSettings()
+    {
+        var editor = new SettingsViewModel(_settings, _dialogs);
+        if (!_dialogs.EditSettings(editor))
+        {
+            return;
+        }
+
+        _settings = editor.ToSettings();
+        _settingsStore.Save(_settings);
+        OutputFolder = TryResolveOutputFolder();
+    }
 
     private string? TryResolveOutputFolder()
     {

@@ -22,4 +22,14 @@ public static class UnitConverter
         MeasurementUnit.Centimeters => pixels / dpi * CentimetersPerInch,
         _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, null),
     };
+
+    /// <summary>A size in whole pixels, rounded to the nearest pixel.</summary>
+    public static int ToWholePixels(double value, MeasurementUnit unit, double dpi = 96) =>
+        (int)Math.Round(ToPixels(value, unit, dpi), MidpointRounding.AwayFromZero);
+
+    /// <summary>A pixel size as shown in the UI: whole pixels, or inches/centimeters to one decimal place.</summary>
+    public static double ToDisplay(int pixels, MeasurementUnit unit, double dpi = 96) =>
+        unit == MeasurementUnit.Pixels
+            ? pixels
+            : Math.Round(FromPixels(pixels, unit, dpi), 1, MidpointRounding.AwayFromZero);
 }
