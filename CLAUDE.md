@@ -11,6 +11,19 @@ sources (CropperDoc/CropperView, RotateDlg, BulkProcess etc.) for exact behaviou
 The clone is owned by another Windows account, so git commands there need
 `git -c safe.directory=E:/Projects/cropper ...`. Treat it as read-only.
 
+`hlp/` also holds screenshots of the original running (added 2026-12-08), useful for layout and wording:
+- `Screenshot 2026-12-08 170237.png`: main window at start (tree of Photos To Size / Find Originals /
+  Find Processed, welcome page with the three steps).
+- `...170417.png`: main window with a photo (toolbar, size + file size + 56K download time, originals and
+  processed folders, file list with a marker on the current photo).
+- `...170532.png`: Processing Details (the settings): save location + Browse, and "Image Resizing" with
+  the max size in words and a Change button. No JPEG quality and no reduce on/off here.
+- `...170556.png`: Size for Web (from Change): max width, max height, units.
+- `...170630.png`: Process All Images (batch): what it does, number of images, max size + Set Size,
+  Save In + Browse, "Ask before overwriting processed images". Batch always resizes.
+- `...170830.png`: Save Cropped Area: "Picture is for Web or eMail" (resize this one), name, Save In,
+  "Go to next picture". So reducing was chosen per save, not in settings.
+
 ## Decisions already made (don't revisit without reason)
 
 - **Stack:** C# / .NET 10 / WPF, MVVM via CommunityToolkit.Mvvm, DI via Microsoft.Extensions.DependencyInjection.
@@ -50,20 +63,18 @@ Recreate those with `dotnet run tools/MakeOrientationSamples.cs -- <upright phot
 
 Builds cleanly (0 warnings) and all Core tests pass; NuGet packages are up to date (2026-12-03).
 
-Smart App Control is on and can block unsigned build output with "An Application Control policy
-has blocked this file". It blocks loading DLLs from network shares (so keep the repo on a local
-drive, `E:\Projects\FitToList-WPF`), and on 2026-12-05 it also blocked a fresh command-line build of
-the app (`FitToList.exe`, and `FitToList.dll` via `dotnet`) on that local drive, while `dotnet test`
-still worked. A rebuild from Visual Studio produced files it let run. Blocks are logged in Event
-Viewer under Microsoft-Windows-CodeIntegrity/Operational (event 3077). Later that day it also blocked a
-command-line build of the test DLL. Workaround: rebuild in Visual Studio, then run `dotnet test --no-build`.
+Smart App Control was turned off on 2026-12-09: it had started blocking unsigned build output
+(command-line builds, and then runs from Visual Studio too), with "An Application Control policy has
+blocked this file" (logged in Event Viewer, Microsoft-Windows-CodeIntegrity/Operational, event 3077).
+Command-line `dotnet build`, `dotnet run` and `dotnet test` should now work normally. Keep the repo on
+a local drive (`E:\Projects\FitToList-WPF`); loading DLLs from network shares was also blocked.
 
 Done: Core (settings, output folder rules, photo listing, resize math, Magick processor, batch),
 main window shell (open folder / drag-drop / command line, file list, preview with EXIF orientation,
 next/prev, rotate 90°, mirror, flip, Save & Next, basic batch with confirmation), crop rectangle
 (`Controls/CropOverlay`: drag to draw/resize/move, click outside or Esc clears, double-click = crop + save
 + next, crop size in pixels in the status bar), Settings dialog (`Views/SettingsWindow`, `SettingsViewModel`:
-save location + Browse, reduce on/off, max size in px/in/cm at 96 dpi, JPEG quality, Restore defaults;
+save location + Browse, reduce on/off, max size in px/in/cm at 96 dpi, JPEG quality as four named levels (`JpegQualityLevels`: 60/75/85/95), Restore defaults;
 sizes are held in pixels so switching units doesn't drift; OK is disabled while a value is invalid).
 
 Ran the app against `SampleImages` (2026-12-05): opening by command line, the file list, previews of

@@ -50,6 +50,6 @@ public sealed record AppSettings
     /// <summary>Units shown in the UI; sizes are always stored in pixels (old key: Units).</summary>
     public MeasurementUnit Units { get; init; } = MeasurementUnit.Pixels;
 
-    /// <summary>JPEG quality, 1–100.</summary>
-    public int JpegQuality { get; init; } = 85;
+    /// <summary>JPEG quality, 1–100; Settings offers only the <see cref="JpegQualityLevels"/>.</summary>
+    public int JpegQuality { get; init; } = JpegQualityLevels.Balanced;
 }

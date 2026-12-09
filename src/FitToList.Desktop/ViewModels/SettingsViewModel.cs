@@ -29,7 +29,7 @@ public partial class SettingsViewModel : ObservableObject
         _outputFolderKind = settings.OutputFolderKind;
         _customOutputFolder = settings.CustomOutputFolder;
         _reduceImages = settings.ReduceImages;
-        _jpegQuality = settings.JpegQuality;
+        _jpegQuality = JpegQualityLevels.Nearest(settings.JpegQuality);
         _units = settings.Units;
         RefreshSizeText();
     }
@@ -41,6 +41,14 @@ public partial class SettingsViewModel : ObservableObject
         new(OutputFolderKind.Custom, "A folder I choose"),
     ];
 
+    public IReadOnlyList<Choice<int>> JpegQualityChoices { get; } =
+    [
+        new(JpegQualityLevels.Smallest, "Smallest files: for email and text messages"),
+        new(JpegQualityLevels.Smaller, "Smaller files"),
+        new(JpegQualityLevels.Balanced, "Balanced: suits most listings"),
+        new(JpegQualityLevels.Best, "Best quality: larger files"),
+    ];
+
     public IReadOnlyList<Choice<MeasurementUnit>> UnitChoices { get; } =
     [
         new(MeasurementUnit.Pixels, "pixels"),
@@ -50,11 +58,18 @@ public partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCustomFolder))]
+    [NotifyPropertyChangedFor(nameof(ShowFallbackNote))]
     [NotifyPropertyChangedFor(nameof(Error))]
     [NotifyCanExecuteChangedFor(nameof(AcceptCommand))]
     private OutputFolderKind _outputFolderKind;
 
     public bool IsCustomFolder => OutputFolderKind == OutputFolderKind.Custom;
+
+    /// <summary>
+    /// Whether to explain the fallback to the desktop folder for a folder that can't be written to.
+    /// Not needed when the desktop folder is already the choice.
+    /// </summary>
+    public bool ShowFallbackNote => OutputFolderKind != OutputFolderKind.Desktop;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Error))]
@@ -205,7 +220,7 @@ public partial class SettingsViewModel : ObservableObject
         MaxWidth = OutOfRange(_widthPixels) ? _original.MaxWidth : _widthPixels,
         MaxHeight = OutOfRange(_heightPixels) ? _original.MaxHeight : _heightPixels,
         Units = Units,
-        JpegQuality = Math.Clamp(JpegQuality, 1, 100),
+        JpegQuality = JpegQuality,
     };
 }
 

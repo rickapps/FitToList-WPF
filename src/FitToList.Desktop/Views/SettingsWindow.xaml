@@ -13,9 +13,17 @@
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
-        <Style TargetType="GroupBox">
-            <Setter Property="Padding" Value="8" />
-            <Setter Property="Margin" Value="0,0,0,10" />
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <Style x:Key="Note" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+        </Style>
+        <Style x:Key="Section" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,0,16" />
         </Style>
         <Style TargetType="Button">
             <Setter Property="MinWidth" Value="80" />
@@ -23,78 +31,54 @@
         </Style>
     </Window.Resources>
 
-    <StackPanel Margin="12">
-        <GroupBox Header="Where to save processed photos">
-            <StackPanel>
-                <ComboBox ItemsSource="{Binding OutputFolderChoices}"
-                          DisplayMemberPath="Text" SelectedValuePath="Value"
-                          SelectedValue="{Binding OutputFolderKind}"
-                          AutomationProperties.Name="Save location" />
-                <DockPanel Margin="0,6,0,0"
-                           Visibility="{Binding IsCustomFolder, Converter={StaticResource BoolToVisibility}}">
-                    <Button DockPanel.Dock="Right" Content="Browse…" Margin="6,0,0,0"
-                            Command="{Binding BrowseCommand}" />
-                    <TextBox Text="{Binding CustomOutputFolder, UpdateSourceTrigger=PropertyChanged}"
-                             VerticalContentAlignment="Center"
-                             AutomationProperties.Name="Folder for processed photos" />
-                </DockPanel>
-                <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"
-                           Text="If the folder can't be written to (for example, photos on a CD or a locked memory card), copies go to &quot;FitToList Photos&quot; on the desktop instead. Your originals are never changed." />
-            </StackPanel>
-        </GroupBox>
+    <StackPanel Margin="16">
+        <StackPanel Style="{StaticResource Section}">
+            <TextBlock Style="{StaticResource Heading}" Text="Save processed photos to" />
+            <ComboBox ItemsSource="{Binding OutputFolderChoices}"
+                      DisplayMemberPath="Text" SelectedValuePath="Value"
+                      SelectedValue="{Binding OutputFolderKind}"
+                      AutomationProperties.Name="Save location" />
+            <DockPanel Margin="0,6,0,0"
+                       Visibility="{Binding IsCustomFolder, Converter={StaticResource BoolToVisibility}}">
+                <Button DockPanel.Dock="Right" Content="Browse…" Margin="6,0,0,0"
+                        Command="{Binding BrowseCommand}" />
+                <TextBox Text="{Binding CustomOutputFolder, UpdateSourceTrigger=PropertyChanged}"
+                         VerticalContentAlignment="Center"
+                         AutomationProperties.Name="Folder for processed photos" />
+            </DockPanel>
+            <TextBlock Style="{StaticResource Note}"
+                       Visibility="{Binding ShowFallbackNote, Converter={StaticResource BoolToVisibility}}"
+                       Text="If this folder can't be written to, copies go to &quot;FitToList Photos&quot; on the desktop." />
+        </StackPanel>
 
-        <GroupBox Header="Size">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="80" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="80" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <CheckBox Grid.ColumnSpan="5" Margin="0,0,0,8"
-                          Content="Reduce photos larger than:" IsChecked="{Binding ReduceImages}" />
-
-                <TextBox Grid.Row="1" Grid.Column="1"
-                         Text="{Binding MaxWidthText, UpdateSourceTrigger=PropertyChanged}"
-                         IsEnabled="{Binding ReduceImages}" VerticalContentAlignment="Center"
+        <StackPanel Style="{StaticResource Section}">
+            <CheckBox Margin="0,0,0,6" FontWeight="SemiBold"
+                      Content="Reduce photos larger than" IsChecked="{Binding ReduceImages}" />
+            <StackPanel Orientation="Horizontal" IsEnabled="{Binding ReduceImages}">
+                <TextBox Width="70" Text="{Binding MaxWidthText, UpdateSourceTrigger=PropertyChanged}"
+                         VerticalContentAlignment="Center"
                          AutomationProperties.Name="Maximum width" />
-                <TextBlock Grid.Row="1" Grid.Column="2" Text="×" Margin="6,0" VerticalAlignment="Center" />
-                <TextBox Grid.Row="1" Grid.Column="3"
-                         Text="{Binding MaxHeightText, UpdateSourceTrigger=PropertyChanged}"
-                         IsEnabled="{Binding ReduceImages}" VerticalContentAlignment="Center"
+                <TextBlock Text="×" Margin="6,0" VerticalAlignment="Center" />
+                <TextBox Width="70" Text="{Binding MaxHeightText, UpdateSourceTrigger=PropertyChanged}"
+                         VerticalContentAlignment="Center"
                          AutomationProperties.Name="Maximum height" />
-                <ComboBox Grid.Row="1" Grid.Column="4" Margin="6,0,0,0" HorizontalAlignment="Left" MinWidth="100"
+                <ComboBox Margin="6,0,0,0" MinWidth="100"
                           ItemsSource="{Binding UnitChoices}"
                           DisplayMemberPath="Text" SelectedValuePath="Value"
                           SelectedValue="{Binding Units}"
                           AutomationProperties.Name="Units" />
+            </StackPanel>
+            <TextBlock Style="{StaticResource Note}" Text="{Binding SizeNote}" />
+        </StackPanel>
 
-                <TextBlock Grid.Row="2" Grid.ColumnSpan="5" Margin="0,6,0,0" TextWrapping="Wrap"
-                           Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"
-                           Text="{Binding SizeNote}" />
-            </Grid>
-        </GroupBox>
-
-        <GroupBox Header="JPEG quality">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Width="30" TextAlignment="Right" VerticalAlignment="Center"
-                           Text="{Binding JpegQuality}" />
-                <Slider Minimum="1" Maximum="100" SmallChange="1" LargeChange="5"
-                        IsSnapToTickEnabled="True" TickFrequency="1"
-                        Value="{Binding JpegQuality}"
-                        AutomationProperties.Name="JPEG quality" />
-            </DockPanel>
-        </GroupBox>
-        <TextBlock Margin="0,-4,0,10" TextWrapping="Wrap"
-                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"
-                   Text="Higher quality means larger files. 85 suits most listings." />
+        <StackPanel Style="{StaticResource Section}">
+            <TextBlock Style="{StaticResource Heading}" Text="Photo quality" />
+            <ComboBox ItemsSource="{Binding JpegQualityChoices}"
+                      DisplayMemberPath="Text" SelectedValuePath="Value"
+                      SelectedValue="{Binding JpegQuality}"
+                      AutomationProperties.Name="Photo quality" />
+            <TextBlock Style="{StaticResource Note}" Text="Better quality means larger files, which take longer to upload and send." />
+        </StackPanel>
 
         <TextBlock Text="{Binding Error}" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,0,0,8">
             <TextBlock.Style>
