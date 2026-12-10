@@ -43,10 +43,9 @@ public partial class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<Choice<int>> JpegQualityChoices { get; } =
     [
-        new(JpegQualityLevels.Smallest, "Smallest files: for email and text messages"),
-        new(JpegQualityLevels.Smaller, "Smaller files"),
-        new(JpegQualityLevels.Balanced, "Balanced: suits most listings"),
-        new(JpegQualityLevels.Best, "Best quality: larger files"),
+        new(JpegQualityLevels.Email, "Emails and text messages"),
+        new(JpegQualityLevels.Web, "Listing sites and other web pages"),
+        new(JpegQualityLevels.Best, "Best quality, to show fine detail"),
     ];
 
     public IReadOnlyList<Choice<MeasurementUnit>> UnitChoices { get; } =

@@ -74,7 +74,7 @@ main window shell (open folder / drag-drop / command line / last folder reopened
 next/prev, rotate 90°, mirror, flip, Save & Next, basic batch with confirmation), crop rectangle
 (`Controls/CropOverlay`: drag to draw/resize/move, click outside or Esc clears, double-click = crop + save
 + next, crop size in pixels in the status bar), Settings dialog (`Views/SettingsWindow`, `SettingsViewModel`:
-save location + Browse, reduce on/off, max size in px/in/cm at 96 dpi, JPEG quality as four named levels (`JpegQualityLevels`: 60/75/85/95), Restore defaults;
+save location + Browse, reduce on/off, max size in px/in/cm at 96 dpi, JPEG quality as three levels named by use (`JpegQualityLevels`: 75 email/85 web/95 best), Restore defaults;
 sizes are held in pixels so switching units doesn't drift; OK is disabled while a value is invalid).
 
 Ran the app against `SampleImages` (2026-12-05): opening by command line, the file list, previews of

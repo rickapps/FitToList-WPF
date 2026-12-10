@@ -51,5 +51,5 @@ public sealed record AppSettings
     public MeasurementUnit Units { get; init; } = MeasurementUnit.Pixels;
 
     /// <summary>JPEG quality, 1–100; Settings offers only the <see cref="JpegQualityLevels"/>.</summary>
-    public int JpegQuality { get; init; } = JpegQualityLevels.Balanced;
+    public int JpegQuality { get; init; } = JpegQualityLevels.Web;
 }
