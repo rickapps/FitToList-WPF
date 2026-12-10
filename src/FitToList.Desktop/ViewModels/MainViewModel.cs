@@ -141,6 +141,28 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Reopens the folder from the last run. If it is gone, unreadable or has no photos, nothing is
+    /// opened and the welcome message stays.
+    /// </summary>
+    public void OpenLastFolder()
+    {
+        var folder = _settings.SourceFolder;
+        try
+        {
+            if (!Directory.Exists(folder) || PhotoFolder.EnumerateImages(folder).Count == 0)
+            {
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        LoadFolder(folder);
+    }
+
     /// <summary>Opens a folder, or a photo's folder with that photo selected.</summary>
     public void OpenPath(string path)
     {
@@ -159,6 +181,7 @@ public partial class MainViewModel : ObservableObject
 
     private void LoadFolder(string folder)
     {
+        folder = Path.GetFullPath(folder); // remembered for next time, so it can't stay relative
         Photos.Clear();
         foreach (var path in PhotoFolder.EnumerateImages(folder))
         {

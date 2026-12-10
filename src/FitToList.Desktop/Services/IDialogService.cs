@@ -3,8 +3,9 @@ namespace FitToList.Desktop.Services;
 /// <summary>Keeps view models free of UI calls so they stay testable.</summary>
 public interface IDialogService
 {
+    /// <summary>Asks for a folder, starting in the parent of <paramref name="currentFolder"/>.</summary>
     /// <returns>The chosen folder, or null if cancelled.</returns>
-    string? PickFolder(string? initialFolder, string title = "Choose a folder of photos");
+    string? PickFolder(string? currentFolder, string title = "Choose a folder of photos");
 
     /// <summary>Shows the Settings dialog for <paramref name="settings"/>.</summary>
     /// <returns>True if the user pressed OK.</returns>

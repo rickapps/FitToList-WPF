@@ -70,7 +70,7 @@ Command-line `dotnet build`, `dotnet run` and `dotnet test` should now work norm
 a local drive (`E:\Projects\FitToList-WPF`); loading DLLs from network shares was also blocked.
 
 Done: Core (settings, output folder rules, photo listing, resize math, Magick processor, batch),
-main window shell (open folder / drag-drop / command line, file list, preview with EXIF orientation,
+main window shell (open folder / drag-drop / command line / last folder reopened at startup, file list, preview with EXIF orientation,
 next/prev, rotate 90°, mirror, flip, Save & Next, basic batch with confirmation), crop rectangle
 (`Controls/CropOverlay`: drag to draw/resize/move, click outside or Esc clears, double-click = crop + save
 + next, crop size in pixels in the status bar), Settings dialog (`Views/SettingsWindow`, `SettingsViewModel`:

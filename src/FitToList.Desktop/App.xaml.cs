@@ -28,6 +28,10 @@ public partial class App : Application
         {
             _services.GetRequiredService<MainViewModel>().OpenPath(e.Args[0]);
         }
+        else
+        {
+            _services.GetRequiredService<MainViewModel>().OpenLastFolder();
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)

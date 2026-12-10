@@ -10,12 +10,19 @@ public sealed class DialogService : IDialogService
 {
     private static Window? Owner => Application.Current?.MainWindow;
 
-    public string? PickFolder(string? initialFolder, string title = "Choose a folder of photos")
+    public string? PickFolder(string? currentFolder, string title = "Choose a folder of photos")
     {
         var dialog = new OpenFolderDialog { Title = title };
-        if (initialFolder is not null && Directory.Exists(initialFolder))
+        if (!string.IsNullOrWhiteSpace(currentFolder))
         {
-            dialog.InitialDirectory = initialFolder;
+            // Start in the parent, where the current folder and its neighbours are listed.
+            // A drive root has no parent, so start in the root itself.
+            var current = Path.TrimEndingDirectorySeparator(Path.GetFullPath(currentFolder));
+            var start = Path.GetDirectoryName(current) ?? current;
+            if (Directory.Exists(start))
+            {
+                dialog.InitialDirectory = start;
+            }
         }
 
         return dialog.ShowDialog(Owner) == true ? dialog.FolderName : null;
