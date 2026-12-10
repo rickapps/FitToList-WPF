@@ -43,7 +43,8 @@
                 <Button Content="Save options…" Command="{Binding SaveOptionsCommand}"
                         ToolTip="Save, choosing the name, folder and size first (Ctrl+Shift+S)" />
                 <Separator />
-                <Button Content="Batch resize…" Command="{Binding BatchResizeCommand}" />
+                <Button Content="Resize all…" Command="{Binding BatchResizeCommand}"
+                        ToolTip="Save smaller copies of all the pictures in this folder" />
             </ToolBar>
         </ToolBarTray>
 

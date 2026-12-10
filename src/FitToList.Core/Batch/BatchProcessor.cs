@@ -1,49 +1,93 @@
 using FitToList.Core.Files;
 using FitToList.Core.Imaging;
 using FitToList.Core.Settings;
+using ImageMagick;
 
 namespace FitToList.Core.Batch;
 
-public sealed record BatchProgress(int Completed, int Total, string CurrentFile);
+/// <summary>What to do when a picture with the same name is already in the output folder.</summary>
+public enum ExistingPicture
+{
+    /// <summary>Give the new one a number.</summary>
+    KeepBoth,
+    Replace,
+    Skip,
+}
 
-public sealed record BatchFailure(string File, string Error);
+/// <summary>Why a batch ended.</summary>
+public enum BatchEnd
+{
+    Completed,
 
-public sealed record BatchResult(int Succeeded, IReadOnlyList<BatchFailure> Failures);
+    /// <summary>The user stopped it.</summary>
+    Stopped,
+
+    /// <summary>The output folder stopped working partway, e.g. a USB drive was unplugged.</summary>
+    FolderUnusable,
+    DiskFull,
+}
+
+/// <summary>Reported just before each picture is processed.</summary>
+/// <param name="Number">1 for the first picture.</param>
+public sealed record BatchProgress(int Number, int Total, string CurrentFile);
+
+/// <param name="Reason">Plain-language reason, to show to the user.</param>
+public sealed record BatchFailure(string File, string Reason);
+
+public sealed record BatchResult(
+    int Saved, int Skipped, int Total, IReadOnlyList<BatchFailure> Failures, BatchEnd End);
 
 /// <summary>
 /// Resizes a whole folder unattended (replaces CBulkProcess). Always reduces to the maximum size; the
-/// purpose only sets the quality. Originals are never changed: a copy that would land on a file in
-/// their folder, or on another copy from the same run, gets a numbered name instead.
+/// purpose only sets the quality. Originals are never changed: in their own folder every copy gets a
+/// free name, whatever <see cref="ExistingPicture"/> says.
 /// </summary>
-public sealed class BatchProcessor(IImageProcessor processor)
+public sealed class BatchProcessor(IImageProcessor processor, OutputFolderResolver folders)
 {
+    /// <param name="stop">Stops after the current picture; pictures already saved are kept.</param>
     public async Task<BatchResult> RunAsync(
         IEnumerable<string> files,
         string outputFolder,
         int maxWidth,
         int maxHeight,
         PicturePurpose purpose,
+        ExistingPicture existing = ExistingPicture.KeepBoth,
         IProgress<BatchProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken stop = default)
     {
         var list = files.ToList();
         var failures = new List<BatchFailure>();
         var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        int completed = 0;
+        int skipped = 0;
 
-        foreach (var file in list)
+        BatchResult Result(BatchEnd end) => new(written.Count, skipped, list.Count, failures, end);
+
+        for (int i = 0; i < list.Count; i++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if (stop.IsCancellationRequested)
+            {
+                return Result(BatchEnd.Stopped);
+            }
 
-            // TODO: setting to convert WebP, PNG etc. to .jpg too, for sites that only accept JPEG.
-            bool intoOriginals = OutputFileNames.IsSameFolder(outputFolder, Path.GetDirectoryName(Path.GetFullPath(file))!);
-            var name = OutputFileNames.FirstFree(
+            var file = list[i];
+            progress?.Report(new BatchProgress(i + 1, list.Count, file));
+
+            bool keepExisting = existing == ExistingPicture.KeepBoth
+                || OutputFileNames.IsSameFolder(outputFolder, Path.GetDirectoryName(Path.GetFullPath(file))!);
+
+            // Two photos can give the same name (a.heic and a.jpg), so never reuse one from this run.
+            var destination = Path.Combine(outputFolder, OutputFileNames.FirstFree(
                 outputFolder,
                 PhotoFolder.OutputFileName(file),
-                path => written.Contains(path) || (intoOriginals && File.Exists(path)));
-            var destination = Path.Combine(outputFolder, name);
-            written.Add(destination);
+                path => written.Contains(path) || (keepExisting && File.Exists(path))));
 
+            if (existing == ExistingPicture.Skip && File.Exists(destination))
+            {
+                skipped++;
+                continue;
+            }
+
+            // TODO: setting to convert WebP, PNG etc. to .jpg too, for sites that only accept JPEG.
             var request = new ProcessRequest(
                 file,
                 destination,
@@ -55,22 +99,38 @@ public sealed class BatchProcessor(IImageProcessor processor)
 
             try
             {
-                await processor.ProcessAsync(request, cancellationToken).ConfigureAwait(false);
+                await processor.ProcessAsync(request, CancellationToken.None).ConfigureAwait(false);
+                written.Add(destination);
             }
-            catch (OperationCanceledException)
+            catch (Exception ex) when (IsDiskFull(ex))
             {
-                throw;
+                return Result(BatchEnd.DiskFull);
             }
             catch (Exception ex)
             {
-                // One bad file shouldn't stop the batch; report it at the end.
-                failures.Add(new BatchFailure(file, ex.Message));
-            }
+                // If the folder has gone, every other picture would fail too.
+                if (!folders.CanSaveTo(outputFolder))
+                {
+                    return Result(BatchEnd.FolderUnusable);
+                }
 
-            completed++;
-            progress?.Report(new BatchProgress(completed, list.Count, file));
+                // One bad file shouldn't stop the batch; report it at the end.
+                failures.Add(new BatchFailure(file, Describe(file, ex)));
+            }
         }
 
-        return new BatchResult(list.Count - failures.Count, failures);
+        return Result(BatchEnd.Completed);
     }
+
+    // ERROR_HANDLE_DISK_FULL and ERROR_DISK_FULL
+    private static bool IsDiskFull(Exception ex) =>
+        ex is IOException && ex.HResult is unchecked((int)0x80070027) or unchecked((int)0x80070070);
+
+    private static string Describe(string file, Exception ex) => ex switch
+    {
+        _ when !File.Exists(file) => "The file is no longer there.",
+        MagickBlobErrorException or UnauthorizedAccessException => "The file could not be opened.",
+        MagickException => "The file is damaged or is not a picture.",
+        _ => ex.Message,
+    };
 }

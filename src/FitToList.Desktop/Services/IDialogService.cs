@@ -15,6 +15,12 @@ public interface IDialogService
     /// <returns>True if the user pressed Save.</returns>
     bool EditSave(ViewModels.SaveViewModel save);
 
+    /// <summary>Shows the batch dialog, which also runs the batch; returns when it is closed.</summary>
+    void RunBatch(ViewModels.BatchViewModel batch);
+
+    /// <summary>Opens a folder in File Explorer.</summary>
+    void ShowFolder(string folder);
+
     bool Confirm(string title, string message);
 
     void ShowInfo(string title, string message);

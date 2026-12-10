@@ -8,19 +8,6 @@ using FitToList.Desktop.Services;
 
 namespace FitToList.Desktop.ViewModels;
 
-/// <summary>The choices in the save dialog's "Save in" list.</summary>
-public enum SaveLocation
-{
-    Desktop,
-    ProcessedSubfolder,
-
-    /// <summary>The folder the user picked last time, listed by its path.</summary>
-    LastChosen,
-
-    /// <summary>Shows the folder box and Browse button.</summary>
-    Choose,
-}
-
 /// <summary>
 /// The dialog shown before a picture is saved (the legacy app's "Save Picture" / "Save Cropped Area"):
 /// what it is for, its name, where it goes and whether to move on afterwards.
@@ -28,14 +15,11 @@ public enum SaveLocation
 public partial class SaveViewModel : ObservableObject
 {
     private readonly AppSettings _original;
-    private readonly string _sourceFolder;
     private readonly string _defaultName;
     private readonly int _width;
     private readonly int _height;
-    private readonly OutputFolderResolver _folders;
     private readonly IDialogService _dialogs;
     private string _suggestedName;
-    private string? _unusableFolder;
 
     /// <param name="width">Width of the picture to be saved, after rotation and cropping but before reducing.</param>
     /// <param name="height">See <paramref name="width"/>.</param>
@@ -51,11 +35,9 @@ public partial class SaveViewModel : ObservableObject
         IDialogService dialogs)
     {
         _original = settings;
-        _sourceFolder = Path.GetDirectoryName(sourcePath)!;
         _defaultName = PhotoFolder.OutputFileName(sourcePath);
         _width = width;
         _height = height;
-        _folders = folders;
         _dialogs = dialogs;
 
         Title = isCropped ? "Save Cropped Picture" : "Save Picture";
@@ -63,29 +45,8 @@ public partial class SaveViewModel : ObservableObject
         _goToNextPicture = settings.GoToNextPicture;
         _useForFolder = useForFolder;
 
-        bool hasLastChosen = !string.IsNullOrWhiteSpace(settings.CustomOutputFolder);
-        var locations = new List<Choice<SaveLocation>>
-        {
-            new(SaveLocation.Desktop, "\"FitToList Photos\" folder on the desktop"),
-            new(SaveLocation.ProcessedSubfolder, "\"Processed\" folder inside the photos' folder"),
-        };
-        if (hasLastChosen)
-        {
-            locations.Add(new(SaveLocation.LastChosen, settings.CustomOutputFolder!));
-        }
-
-        locations.Add(new(SaveLocation.Choose, "A folder I choose"));
-        LocationChoices = locations;
-
-        _location = settings.OutputFolderKind switch
-        {
-            OutputFolderKind.ProcessedSubfolder => SaveLocation.ProcessedSubfolder,
-            OutputFolderKind.Custom when hasLastChosen => SaveLocation.LastChosen,
-            _ => SaveLocation.Desktop,
-        };
-
-        // A new folder is probably near the last one, so start from there rather than an empty box.
-        _chosenFolder = hasLastChosen ? settings.CustomOutputFolder! : folders.Preferred(settings, _sourceFolder);
+        SaveIn = new OutputFolderViewModel(settings, Path.GetDirectoryName(sourcePath)!, folders, dialogs);
+        SaveIn.Changed += (_, _) => FolderChanged();
 
         _suggestedName = SuggestName();
         _name = _suggestedName;
@@ -95,7 +56,7 @@ public partial class SaveViewModel : ObservableObject
 
     public IReadOnlyList<Choice<PicturePurpose>> PurposeOptions => PurposeChoices.All;
 
-    public IReadOnlyList<Choice<SaveLocation>> LocationChoices { get; }
+    public OutputFolderViewModel SaveIn { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SizeNote))]
@@ -130,23 +91,10 @@ public partial class SaveViewModel : ObservableObject
         : null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsChoosingFolder))]
-    private SaveLocation _location;
-
-    public bool IsChoosingFolder => Location == SaveLocation.Choose;
-
-    [ObservableProperty]
-    private string _chosenFolder;
-
-    [ObservableProperty]
     private bool _goToNextPicture;
 
     [ObservableProperty]
     private bool _useForFolder;
-
-    partial void OnLocationChanged(SaveLocation value) => FolderChanged();
-
-    partial void OnChosenFolderChanged(string value) => FolderChanged();
 
     private void FolderChanged()
     {
@@ -159,44 +107,24 @@ public partial class SaveViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(NameNote));
-        RefreshError();
-    }
-
-    private void RefreshError()
-    {
         OnPropertyChanged(nameof(Error));
         SaveCommand.NotifyCanExecuteChanged();
     }
 
     private string SuggestName() =>
-        OutputFolder is { } folder ? OutputFileNames.FirstFree(folder, _defaultName) : _defaultName;
-
-    /// <summary>The folder to save in, or null while the folder box doesn't hold a full path.</summary>
-    private string? OutputFolder
-    {
-        get
-        {
-            var folder = _folders.Preferred(ToSettings(), _sourceFolder);
-            return Path.IsPathFullyQualified(folder) ? folder : null;
-        }
-    }
+        SaveIn.Folder is { } folder ? OutputFileNames.FirstFree(folder, _defaultName) : _defaultName;
 
     /// <summary>Where the picture will be saved; only meaningful once the dialog is accepted.</summary>
-    public string DestinationPath => Path.Combine(OutputFolder!, OutputFileNames.Complete(Name, _defaultName)!);
+    public string DestinationPath => Path.Combine(SaveIn.Folder!, OutputFileNames.Complete(Name, _defaultName)!);
 
     /// <summary>Why the picture can't be saved yet, or null if it can.</summary>
     public string? Error
     {
         get
         {
-            if ((IsChoosingFolder && string.IsNullOrWhiteSpace(ChosenFolder)) || OutputFolder is not { } folder)
+            if (SaveIn.Error is { } folderError)
             {
-                return "Choose a folder to save the picture in.";
-            }
-
-            if (folder == _unusableFolder)
-            {
-                return "Pictures can't be saved in that folder. Choose another one.";
+                return folderError;
             }
 
             if (string.IsNullOrWhiteSpace(Name))
@@ -210,18 +138,9 @@ public partial class SaveViewModel : ObservableObject
             }
 
             // Anything already in the originals' folder may be an original, so never offer to replace it.
-            return OutputFileNames.IsSameFolder(folder, _sourceFolder) && File.Exists(Path.Combine(folder, name))
+            return SaveIn.IsSourceFolder && File.Exists(Path.Combine(SaveIn.Folder!, name))
                 ? "Your original photos are in this folder, and there is already a picture with that name. Enter another name."
                 : null;
-        }
-    }
-
-    [RelayCommand]
-    private void Browse()
-    {
-        if (_dialogs.PickFolder(ChosenFolder, "Choose a folder for saved pictures") is { } folder)
-        {
-            ChosenFolder = folder;
         }
     }
 
@@ -231,11 +150,8 @@ public partial class SaveViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanSave))]
     private void Save()
     {
-        var folder = OutputFolder!;
-        if (!_folders.CanSaveTo(folder))
+        if (!SaveIn.CheckUsable())
         {
-            _unusableFolder = folder;
-            RefreshError();
             return;
         }
 
@@ -253,19 +169,6 @@ public partial class SaveViewModel : ObservableObject
     public event EventHandler? Accepted;
 
     /// <summary>The settings to remember for the next save.</summary>
-    public AppSettings ToSettings()
-    {
-        var settings = _original with { Purpose = Purpose, GoToNextPicture = GoToNextPicture };
-        return Location switch
-        {
-            SaveLocation.ProcessedSubfolder => settings with { OutputFolderKind = OutputFolderKind.ProcessedSubfolder },
-            SaveLocation.LastChosen => settings with { OutputFolderKind = OutputFolderKind.Custom },
-            SaveLocation.Choose => settings with
-            {
-                OutputFolderKind = OutputFolderKind.Custom,
-                CustomOutputFolder = ChosenFolder.Trim(),
-            },
-            _ => settings with { OutputFolderKind = OutputFolderKind.Desktop },
-        };
-    }
+    public AppSettings ToSettings() =>
+        SaveIn.ApplyTo(_original) with { Purpose = Purpose, GoToNextPicture = GoToNextPicture };
 }

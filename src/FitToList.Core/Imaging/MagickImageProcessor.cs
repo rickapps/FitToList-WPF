@@ -53,7 +53,10 @@ public sealed class MagickImageProcessor : IImageProcessor
 
         image.Quality = (uint)Math.Clamp(request.Quality, 1, 100);
         cancellationToken.ThrowIfCancellationRequested();
-        image.Write(request.DestinationPath);
+        var format = MagickFormatInfo.Create(request.DestinationPath)?.Format
+            ?? throw new NotSupportedException($"Can't save as {Path.GetExtension(request.DestinationPath)}");
+        var bytes = image.ToByteArray(format);
+        WriteSafely(request.DestinationPath, path => File.WriteAllBytes(path, bytes));
 
         return new ProcessResult((int)image.Width, (int)image.Height, CopiedUnchanged: false);
     }
@@ -137,7 +140,11 @@ public sealed class MagickImageProcessor : IImageProcessor
             return new ProcessResult(width, height, CopiedUnchanged: false);
         }
 
-        File.Copy(request.SourcePath, request.DestinationPath, overwrite: true);
+        WriteSafely(request.DestinationPath, path =>
+        {
+            File.Copy(request.SourcePath, path);
+            File.SetAttributes(path, FileAttributes.Normal); // originals from a CD are read-only
+        });
         return new ProcessResult(width, height, CopiedUnchanged: true);
     }
 
@@ -156,8 +163,36 @@ public sealed class MagickImageProcessor : IImageProcessor
             return false;
         }
 
-        File.WriteAllBytes(request.DestinationPath, bytes);
+        WriteSafely(request.DestinationPath, path => File.WriteAllBytes(path, bytes));
         return true;
+    }
+
+    /// <summary>
+    /// Writes to a temporary name first, so a save that fails partway (e.g. the disk is full) leaves
+    /// neither half a picture nor a damaged copy of the one it was replacing.
+    /// </summary>
+    private static void WriteSafely(string destination, Action<string> write)
+    {
+        var temporary = Path.Combine(
+            Path.GetDirectoryName(Path.GetFullPath(destination))!, $".fittolist-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            write(temporary);
+            File.Move(temporary, destination, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                File.Delete(temporary);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The original error is the one worth reporting.
+            }
+
+            throw;
+        }
     }
 
     /// <summary>The extension in lower case, with the two spellings of JPEG and TIFF treated alike.</summary>

@@ -39,7 +39,6 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<PhotoItem> Photos { get; } = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(BatchResizeCommand))]
     private string? _currentFolder;
 
     [ObservableProperty]
@@ -197,6 +196,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         CurrentFolder = folder;
+        BatchResizeCommand.NotifyCanExecuteChanged();
         _settings = _settings with { SourceFolder = folder };
         _settingsStore.Save(_settings);
         OutputFolder = PreferredOutputFolder();
@@ -434,70 +434,30 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private bool CanRunBatch() => CurrentFolder is not null && !IsBusy;
+    private bool CanRunBatch() => Photos.Count > 0 && !IsBusy;
 
-    // TODO: dedicated BatchDialog with a progress bar and Cancel button.
     [RelayCommand(CanExecute = nameof(CanRunBatch))]
-    private async Task BatchResizeAsync()
+    private void BatchResize()
     {
-        if (TryResolveOutputFolder() is not { } output)
+        var batch = new BatchViewModel(
+            _settings, CurrentFolder!, Photos.Select(p => p.FullPath).ToList(), _batchProcessor, _outputResolver, _dialogs);
+        _dialogs.RunBatch(batch);
+
+        _settings = batch.Settings;
+        _settingsStore.Save(_settings);
+
+        // "Without asking again" was for the folder chosen then, so ask again if the batch changed it.
+        var folder = PreferredOutputFolder();
+        if (folder != OutputFolder)
         {
-            return;
+            OutputFolder = folder;
+            _saveWithoutAsking = false;
         }
 
-        if (!_dialogs.Confirm(
-                "Batch resize",
-                $"Reduce all {Photos.Count} photos to fit within {_settings.MaxWidth} × {_settings.MaxHeight} " +
-                $"and save the copies to:\n\n{output}\n\n" +
-                $"Picture quality: {PurposeChoices.TextFor(_settings.Purpose)}\n\n" +
-                BatchReplaceNote(output) +
-                "Your originals will not be changed."))
+        if (batch.ResultText is { } result)
         {
-            return;
+            StatusText = result;
         }
-
-        IsBusy = true;
-        var progress = new Progress<BatchProgress>(p =>
-            StatusText = $"Processing {p.Completed} of {p.Total}: {Path.GetFileName(p.CurrentFile)}");
-        try
-        {
-            var result = await _batchProcessor.RunAsync(
-                Photos.Select(p => p.FullPath).ToList(),
-                output,
-                _settings.MaxWidth,
-                _settings.MaxHeight,
-                _settings.Purpose,
-                progress);
-
-            StatusText = result.Failures.Count == 0
-                ? $"Batch complete: {result.Succeeded} photos saved to {output}"
-                : $"Batch complete: {result.Succeeded} saved, {result.Failures.Count} could not be processed";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    /// <summary>Warns about copies from earlier saves that a batch would replace; empty if there are none.</summary>
-    private string BatchReplaceNote(string output)
-    {
-        if (OutputFileNames.IsSameFolder(output, CurrentFolder!))
-        {
-            return ""; // nothing in the originals' folder is ever replaced; the copies get new names
-        }
-
-        int count = Photos
-            .Select(p => PhotoFolder.OutputFileName(p.FullPath))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Count(name => File.Exists(Path.Combine(output, name)));
-
-        return count switch
-        {
-            0 => "",
-            1 => "1 picture already in that folder has the same name and will be replaced.\n\n",
-            _ => $"{count} pictures already in that folder have the same names and will be replaced.\n\n",
-        };
     }
 
     // ---- Settings ----
@@ -518,22 +478,4 @@ public partial class MainViewModel : ObservableObject
     /// <summary>The folder saves will go to, for display; doesn't create it.</summary>
     private string? PreferredOutputFolder() =>
         CurrentFolder is null ? null : _outputResolver.Preferred(_settings, CurrentFolder);
-
-    private string? TryResolveOutputFolder()
-    {
-        if (CurrentFolder is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            return _outputResolver.Resolve(_settings, CurrentFolder);
-        }
-        catch (IOException ex)
-        {
-            StatusText = ex.Message;
-            return null;
-        }
-    }
 }

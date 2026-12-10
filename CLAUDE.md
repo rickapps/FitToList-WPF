@@ -68,12 +68,13 @@ Builds cleanly (0 warnings) and all Core tests pass; NuGet packages are up to da
 Smart App Control was turned off on 2026-12-09: it had started blocking unsigned build output
 (command-line builds, and then runs from Visual Studio too), with "An Application Control policy has
 blocked this file" (logged in Event Viewer, Microsoft-Windows-CodeIntegrity/Operational, event 3077).
-Command-line `dotnet build`, `dotnet run` and `dotnet test` should now work normally. Keep the repo on
+Command-line `dotnet build`, `dotnet run` and `dotnet test` should now work normally (close the app first: a
+running copy locks the build output). Keep the repo on
 a local drive (`E:\Projects\FitToList-WPF`); loading DLLs from network shares was also blocked.
 
 Done: Core (settings, output folder rules, photo listing, resize math, Magick processor, batch),
 main window shell (open folder / drag-drop / command line / last folder reopened at startup, file list, preview with EXIF orientation,
-next/prev, rotate 90°, mirror, flip, basic batch with confirmation), crop rectangle
+next/prev, rotate 90°, mirror, flip), crop rectangle
 (`Controls/CropOverlay`: drag to draw/resize/move, click outside or Esc clears, double-click = save,
 crop size in pixels in the status bar), Settings dialog (`Views/SettingsWindow`, `SettingsViewModel`:
 only the max size in px/in/cm at 96 dpi, Restore defaults;
@@ -86,7 +87,14 @@ folder is offered by path), "Go to next picture", and "Use these settings for th
 asking again" (until another folder is opened; "Save options…", Ctrl+Shift+S, always shows the dialog). The
 choices are remembered in `AppSettings`. "Saved as ..." shows over the picture for 4 seconds. An unedited JPEG
 that already fits is re-saved only if that makes it 10% smaller (never for Best), otherwise copied exactly.
-Batch always reduces to the max size, using the last purpose only for quality.
+
+Batch dialog (`Views/BatchWindow`, `BatchViewModel`, 2026-12-10), "Resize all…" on the toolbar: one window with three
+stages (setup, progress with Stop, results with a list of failures and plain reasons). Always reduces to the max
+size, so it offers only Email and Web (`AppSettings.BatchPurpose`). Matching names: keep both (default, not
+remembered), replace or skip; never asked in the originals' folder, where copies are always numbered. The output
+folder is tried out on Start, before any work, and there is no silent fallback to another folder. The batch ends
+early if the folder stops working or the disk is full (`BatchEnd`). "Save in" is shared with the save dialog
+(`OutputFolderPicker`, `OutputFolderViewModel`). Files are written under a temporary name, then renamed.
 
 Ran the app against `SampleImages` (2026-12-05): opening by command line, the file list, previews of
 every sample format (including all eight EXIF orientations and 400 dpi scans), the corrupt-file
@@ -101,8 +109,7 @@ Known rough edges found in that run (not fixed yet):
 ## Next steps (in order)
 
 1. Fine-rotate dialog (slider, live preview, grid overlay; optional auto-crop of white corners).
-2. Batch dialog with progress bar and Cancel (`CancellationTokenSource`); list failures.
-3. File list: thumbnails and processed/unprocessed status icons; show estimated download size per photo.
-4. Zoom / 100% view; HEIC preview fallback via Magick.NET; option to convert output to JPEG.
-5. Theme (light/dark), app icon, toolbar icons, help (Markdown on GitHub).
-6. Packaging: Velopack, SignPath, release workflow, winget, Store MSIX.
+2. File list: thumbnails and processed/unprocessed status icons; show estimated download size per photo.
+3. Zoom / 100% view; HEIC preview fallback via Magick.NET; option to convert output to JPEG.
+4. Theme (light/dark), app icon, toolbar icons, help (Markdown on GitHub).
+5. Packaging: Velopack, SignPath, release workflow, winget, Store MSIX.

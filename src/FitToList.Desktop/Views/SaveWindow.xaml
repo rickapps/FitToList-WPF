@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:views="clr-namespace:FitToList.Desktop.Views"
         xmlns:vm="clr-namespace:FitToList.Desktop.ViewModels"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:SaveViewModel}"
@@ -12,7 +13,6 @@
         WindowStartupLocation="CenterOwner">
 
     <Window.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <Style x:Key="Heading" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Margin" Value="0,0,0,6" />
@@ -54,21 +54,7 @@
             <TextBlock Style="{StaticResource Note}" Text="{Binding NameNote, TargetNullValue=''}" />
         </StackPanel>
 
-        <StackPanel Style="{StaticResource Section}">
-            <TextBlock Style="{StaticResource Heading}" Text="Save in" />
-            <ComboBox ItemsSource="{Binding LocationChoices}"
-                      DisplayMemberPath="Text" SelectedValuePath="Value"
-                      SelectedValue="{Binding Location}"
-                      AutomationProperties.Name="Save in" />
-            <DockPanel Margin="0,6,0,0"
-                       Visibility="{Binding IsChoosingFolder, Converter={StaticResource BoolToVisibility}}">
-                <Button DockPanel.Dock="Right" Content="Browse…" Margin="6,0,0,0"
-                        Command="{Binding BrowseCommand}" />
-                <TextBox Text="{Binding ChosenFolder, UpdateSourceTrigger=PropertyChanged}"
-                         VerticalContentAlignment="Center"
-                         AutomationProperties.Name="Folder to save in" />
-            </DockPanel>
-        </StackPanel>
+        <views:OutputFolderPicker DataContext="{Binding SaveIn}" Margin="0,0,0,16" />
 
         <CheckBox Content="Go to next picture" IsChecked="{Binding GoToNextPicture}" Margin="0,0,0,8" />
         <CheckBox Content="Use these settings for the rest of this folder without asking again"

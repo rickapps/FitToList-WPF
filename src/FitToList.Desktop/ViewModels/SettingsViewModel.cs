@@ -40,19 +40,26 @@ public partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Error))]
+    [NotifyPropertyChangedFor(nameof(SizeNote))]
     [NotifyCanExecuteChangedFor(nameof(AcceptCommand))]
     private string _maxWidthText = "";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Error))]
+    [NotifyPropertyChangedFor(nameof(SizeNote))]
     [NotifyCanExecuteChangedFor(nameof(AcceptCommand))]
     private string _maxHeightText = "";
 
-    public string SizeNote => Units == MeasurementUnit.Pixels
-        ? SizeNoteBase
-        : SizeNoteBase + "\nInches and centimeters are converted at 96 pixels per inch, the usual size on screen.";
-
-    private const string SizeNoteBase = "Either way round: 800 × 600 also allows a 600 × 800 portrait photo.";
+    public string SizeNote
+    {
+        get
+        {
+            var swap = Error is null ? SizeText.SwapNote(_widthPixels, _heightPixels, Units) : "";
+            return Units == MeasurementUnit.Pixels
+                ? swap
+                : (swap + "\nInches and centimeters are converted at 96 pixels per inch, the usual size on screen.").TrimStart();
+        }
+    }
 
     /// <summary>Why the settings can't be accepted yet, or null if they can.</summary>
     public string? Error
@@ -118,7 +125,7 @@ public partial class SettingsViewModel : ObservableObject
 
     private string FormatSize(int pixels) => pixels == 0
         ? ""
-        : UnitConverter.ToDisplay(pixels, Units).ToString("0.#", CultureInfo.CurrentCulture);
+        : SizeText.Number(pixels, Units);
 
     [RelayCommand]
     private void RestoreDefaults()

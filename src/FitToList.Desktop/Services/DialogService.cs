@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using FitToList.Desktop.ViewModels;
@@ -33,6 +35,20 @@ public sealed class DialogService : IDialogService
     public bool EditSettings(SettingsViewModel settings) => ShowModal(new SettingsWindow(settings));
 
     public bool EditSave(SaveViewModel save) => ShowModal(new SaveWindow(save));
+
+    public void RunBatch(BatchViewModel batch) => ShowModal(new BatchWindow(batch));
+
+    public void ShowFolder(string folder)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Win32Exception ex)
+        {
+            ShowError("Could not open the folder", $"{folder}\n\n{ex.Message}");
+        }
+    }
 
     private static bool ShowModal(Window window)
     {

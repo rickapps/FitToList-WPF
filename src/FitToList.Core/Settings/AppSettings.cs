@@ -39,6 +39,9 @@ public sealed record AppSettings
     /// <summary>What the last saved picture was for; decides its quality and whether it is reduced (old key: Resize).</summary>
     public PicturePurpose Purpose { get; init; } = PicturePurpose.Web;
 
+    /// <summary>What the last batch was for. Never Best: a batch always reduces.</summary>
+    public PicturePurpose BatchPurpose { get; init; } = PicturePurpose.Web;
+
     /// <summary>Move to the next photo after saving.</summary>
     public bool GoToNextPicture { get; init; } = true;
 

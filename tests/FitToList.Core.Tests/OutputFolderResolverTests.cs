@@ -3,61 +3,59 @@ using FitToList.Core.Settings;
 
 namespace FitToList.Core.Tests;
 
-public class OutputFolderResolverTests
+public sealed class OutputFolderResolverTests : IDisposable
 {
-    private static readonly string Root = Path.Combine(Path.GetTempPath(), "fittolist-tests");
+    private static readonly string Root = Path.Combine(Path.GetTempPath(), $"fittolist-{Guid.NewGuid():N}");
     private static readonly string Desktop = Path.Combine(Root, "Desktop");
-    private static readonly string Pictures = Path.Combine(Root, "Pictures");
     private static readonly string Source = Path.Combine(Root, "Photos");
-
     private static readonly string DesktopOutput = Path.Combine(Desktop, OutputFolderResolver.DefaultFolderName);
-    private static readonly string PicturesOutput = Path.Combine(Pictures, OutputFolderResolver.DefaultFolderName);
-    private static readonly string ProcessedOutput = Path.Combine(Source, OutputFolderResolver.ProcessedSubfolderName);
 
-    private static OutputFolderResolver CreateResolver(params string[] writableFolders) =>
-        new(folder => writableFolders.Contains(folder), Desktop, Pictures);
+    private readonly OutputFolderResolver _resolver = new(desktopFolder: Desktop);
+
+    public OutputFolderResolverTests() => Directory.CreateDirectory(Root);
+
+    public void Dispose() => Directory.Delete(Root, recursive: true);
 
     [Fact]
-    public void Desktop_IsTheDefault()
-    {
-        var resolver = CreateResolver(DesktopOutput, PicturesOutput);
+    public void Desktop_IsTheDefault() =>
+        Assert.Equal(DesktopOutput, _resolver.Preferred(new AppSettings(), Source));
 
-        Assert.Equal(DesktopOutput, resolver.Resolve(new AppSettings(), Source));
+    [Fact]
+    public void ProcessedSubfolder_IsInsideTheSource() =>
+        Assert.Equal(
+            Path.Combine(Source, OutputFolderResolver.ProcessedSubfolderName),
+            _resolver.Preferred(new AppSettings { OutputFolderKind = OutputFolderKind.ProcessedSubfolder }, Source));
+
+    [Theory]
+    [InlineData("/pictures", "/pictures")]
+    [InlineData(" ", null)] // nothing chosen yet: the desktop folder
+    public void Custom_IsTheChosenFolder(string custom, string? expected) =>
+        Assert.Equal(
+            expected ?? DesktopOutput,
+            _resolver.Preferred(
+                new AppSettings { OutputFolderKind = OutputFolderKind.Custom, CustomOutputFolder = custom }, Source));
+
+    [Fact]
+    public void Preferred_DoesNotCreateTheFolder()
+    {
+        _resolver.Preferred(new AppSettings(), Source);
+
+        Assert.False(Directory.Exists(DesktopOutput));
     }
 
     [Fact]
-    public void ProcessedSubfolder_IsUsedWhenWritable()
+    public void CanSaveTo_CreatesTheFolderAndLeavesNothingInIt()
     {
-        var resolver = CreateResolver(ProcessedOutput, DesktopOutput);
-        var settings = new AppSettings { OutputFolderKind = OutputFolderKind.ProcessedSubfolder };
-
-        Assert.Equal(ProcessedOutput, resolver.Resolve(settings, Source));
+        Assert.True(_resolver.CanSaveTo(DesktopOutput));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(DesktopOutput));
     }
 
     [Fact]
-    public void ReadOnlySource_FallsBackToDesktop()
+    public void CanSaveTo_IsFalseWhenTheFolderCannotBeCreated()
     {
-        // e.g. originals on a CD or a locked memory card
-        var resolver = CreateResolver(DesktopOutput);
-        var settings = new AppSettings { OutputFolderKind = OutputFolderKind.ProcessedSubfolder };
+        var file = Path.Combine(Root, "file");
+        File.WriteAllText(file, "");
 
-        Assert.Equal(DesktopOutput, resolver.Resolve(settings, Source));
-    }
-
-    [Fact]
-    public void UnwritableDesktop_FallsBackToPictures()
-    {
-        var resolver = CreateResolver(PicturesOutput);
-        var settings = new AppSettings { OutputFolderKind = OutputFolderKind.Custom, CustomOutputFolder = @"Z:\nowhere" };
-
-        Assert.Equal(PicturesOutput, resolver.Resolve(settings, Source));
-    }
-
-    [Fact]
-    public void NothingWritable_Throws()
-    {
-        var resolver = CreateResolver();
-
-        Assert.Throws<IOException>(() => resolver.Resolve(new AppSettings(), Source));
+        Assert.False(_resolver.CanSaveTo(Path.Combine(file, "folder")));
     }
 }
