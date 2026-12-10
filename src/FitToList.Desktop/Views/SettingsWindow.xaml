@@ -12,7 +12,6 @@
         WindowStartupLocation="CenterOwner">
 
     <Window.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <Style x:Key="Heading" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Margin" Value="0,0,0,6" />
@@ -33,28 +32,8 @@
 
     <StackPanel Margin="16">
         <StackPanel Style="{StaticResource Section}">
-            <TextBlock Style="{StaticResource Heading}" Text="Save processed photos to" />
-            <ComboBox ItemsSource="{Binding OutputFolderChoices}"
-                      DisplayMemberPath="Text" SelectedValuePath="Value"
-                      SelectedValue="{Binding OutputFolderKind}"
-                      AutomationProperties.Name="Save location" />
-            <DockPanel Margin="0,6,0,0"
-                       Visibility="{Binding IsCustomFolder, Converter={StaticResource BoolToVisibility}}">
-                <Button DockPanel.Dock="Right" Content="Browse…" Margin="6,0,0,0"
-                        Command="{Binding BrowseCommand}" />
-                <TextBox Text="{Binding CustomOutputFolder, UpdateSourceTrigger=PropertyChanged}"
-                         VerticalContentAlignment="Center"
-                         AutomationProperties.Name="Folder for processed photos" />
-            </DockPanel>
-            <TextBlock Style="{StaticResource Note}"
-                       Visibility="{Binding ShowFallbackNote, Converter={StaticResource BoolToVisibility}}"
-                       Text="If this folder can't be written to, copies go to &quot;FitToList Photos&quot; on the desktop." />
-        </StackPanel>
-
-        <StackPanel Style="{StaticResource Section}">
-            <CheckBox Margin="0,0,0,6" FontWeight="SemiBold"
-                      Content="Reduce photos larger than" IsChecked="{Binding ReduceImages}" />
-            <StackPanel Orientation="Horizontal" IsEnabled="{Binding ReduceImages}">
+            <TextBlock Style="{StaticResource Heading}" Text="Reduce pictures larger than" />
+            <StackPanel Orientation="Horizontal">
                 <TextBox Width="70" Text="{Binding MaxWidthText, UpdateSourceTrigger=PropertyChanged}"
                          VerticalContentAlignment="Center"
                          AutomationProperties.Name="Maximum width" />
@@ -69,15 +48,8 @@
                           AutomationProperties.Name="Units" />
             </StackPanel>
             <TextBlock Style="{StaticResource Note}" Text="{Binding SizeNote}" />
-        </StackPanel>
-
-        <StackPanel Style="{StaticResource Section}">
-            <TextBlock Style="{StaticResource Heading}" Text="Photo quality" />
-            <ComboBox ItemsSource="{Binding JpegQualityChoices}"
-                      DisplayMemberPath="Text" SelectedValuePath="Value"
-                      SelectedValue="{Binding JpegQuality}"
-                      AutomationProperties.Name="Photo quality" />
-            <TextBlock Style="{StaticResource Note}" Text="Better quality means larger files, which take longer to upload and send." />
+            <TextBlock Style="{StaticResource Note}"
+                       Text="Pictures saved as &quot;Best quality&quot; are kept at full size." />
         </StackPanel>
 
         <TextBlock Text="{Binding Error}" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,0,0,8">

@@ -44,7 +44,9 @@ The clone is owned by another Windows account, so git commands there need
 ## Conventions
 
 - Keep logic in Core and keep view models free of UI calls (use `IDialogService`).
-- Originals are never modified; output goes to the folder from `OutputFolderResolver`.
+- Originals are never modified; output goes to the folder from `OutputFolderResolver`. Copies are named by
+  `OutputFileNames`: nothing in the originals' folder is ever replaced (dialog, save without asking and batch
+  all pick a numbered name), and `MagickImageProcessor` refuses to write over its own source.
 - The preview `TransformGroup` in `ImageEditorView.xaml` and `MainViewModel.BuildOperations` must apply
   edits in the same order (flips, then rotation) so the saved photo matches the preview.
 - The crop is drawn on the picture as shown (after flips and rotation), so `BuildOperations` adds it last,
@@ -71,11 +73,20 @@ a local drive (`E:\Projects\FitToList-WPF`); loading DLLs from network shares wa
 
 Done: Core (settings, output folder rules, photo listing, resize math, Magick processor, batch),
 main window shell (open folder / drag-drop / command line / last folder reopened at startup, file list, preview with EXIF orientation,
-next/prev, rotate 90°, mirror, flip, Save & Next, basic batch with confirmation), crop rectangle
-(`Controls/CropOverlay`: drag to draw/resize/move, click outside or Esc clears, double-click = crop + save
-+ next, crop size in pixels in the status bar), Settings dialog (`Views/SettingsWindow`, `SettingsViewModel`:
-save location + Browse, reduce on/off, max size in px/in/cm at 96 dpi, JPEG quality as three levels named by use (`JpegQualityLevels`: 75 email/85 web/95 best), Restore defaults;
+next/prev, rotate 90°, mirror, flip, basic batch with confirmation), crop rectangle
+(`Controls/CropOverlay`: drag to draw/resize/move, click outside or Esc clears, double-click = save,
+crop size in pixels in the status bar), Settings dialog (`Views/SettingsWindow`, `SettingsViewModel`:
+only the max size in px/in/cm at 96 dpi, Restore defaults;
 sizes are held in pixels so switching units doesn't drift; OK is disabled while a value is invalid).
+
+Save dialog (`Views/SaveWindow`, `SaveViewModel`, 2026-12-10), shown by Save (Ctrl+S, double-click) as in Cropper:
+titled "Save Cropped Picture" when there is a crop; what the picture is for (`PicturePurpose`: Email 75, Web 85,
+both reduced to the max size; Best 95, full size), name (a free one is suggested), save location (the last chosen
+folder is offered by path), "Go to next picture", and "Use these settings for the rest of this folder without
+asking again" (until another folder is opened; "Save options…", Ctrl+Shift+S, always shows the dialog). The
+choices are remembered in `AppSettings`. "Saved as ..." shows over the picture for 4 seconds. An unedited JPEG
+that already fits is re-saved only if that makes it 10% smaller (never for Best), otherwise copied exactly.
+Batch always reduces to the max size, using the last purpose only for quality.
 
 Ran the app against `SampleImages` (2026-12-05): opening by command line, the file list, previews of
 every sample format (including all eight EXIF orientations and 400 dpi scans), the corrupt-file
@@ -85,8 +96,7 @@ photos). Magick.NET can't write HEIC, so HEIC/HEIF copies are saved as .jpg (`Ph
 
 Known rough edges found in that run (not fixed yet):
 - Saving an animated GIF with edits keeps only the first frame (no edits = copied unchanged, still animated).
-- Copied-unchanged JPEGs keep their EXIF orientation tag (correct, but some sites ignore the tag), and the
-  "Saved ... (W × H)" message shows their stored size, which is swapped for orientations 5–8.
+- Copied-unchanged JPEGs keep their EXIF orientation tag (correct, but some sites ignore the tag).
 
 ## Next steps (in order)
 

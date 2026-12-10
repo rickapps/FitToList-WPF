@@ -11,6 +11,10 @@ public interface IDialogService
     /// <returns>True if the user pressed OK.</returns>
     bool EditSettings(ViewModels.SettingsViewModel settings);
 
+    /// <summary>Shows the dialog that asks how to save a picture.</summary>
+    /// <returns>True if the user pressed Save.</returns>
+    bool EditSave(ViewModels.SaveViewModel save);
+
     bool Confirm(string title, string message);
 
     void ShowInfo(string title, string message);

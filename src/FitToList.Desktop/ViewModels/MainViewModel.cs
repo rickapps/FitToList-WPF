@@ -48,12 +48,14 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
     [NotifyCanExecuteChangedFor(nameof(PreviousCommand))]
-    [NotifyCanExecuteChangedFor(nameof(SaveAndNextCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveOptionsCommand))]
     private PhotoItem? _currentPhoto;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CropSizeText))]
-    [NotifyCanExecuteChangedFor(nameof(SaveAndNextCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveOptionsCommand))]
     private ImageSource? _previewImage;
 
     // ---- Pending edits for the current photo, previewed via LayoutTransform ----
@@ -123,7 +125,8 @@ public partial class MainViewModel : ObservableObject
     private void ClearCrop() => CropSelection = Rect.Empty;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SaveAndNextCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveOptionsCommand))]
     [NotifyCanExecuteChangedFor(nameof(BatchResizeCommand))]
     private bool _isBusy;
 
@@ -188,10 +191,15 @@ public partial class MainViewModel : ObservableObject
             Photos.Add(new PhotoItem(path));
         }
 
+        if (CurrentFolder is null || !OutputFileNames.IsSameFolder(CurrentFolder, folder))
+        {
+            _saveWithoutAsking = false;
+        }
+
         CurrentFolder = folder;
         _settings = _settings with { SourceFolder = folder };
         _settingsStore.Save(_settings);
-        OutputFolder = TryResolveOutputFolder();
+        OutputFolder = PreferredOutputFolder();
 
         _showingLoadError = false;
         StatusText = FolderSummary();
@@ -212,7 +220,7 @@ public partial class MainViewModel : ObservableObject
             PreviewImage = PreviewLoader.Load(value.FullPath);
 
             // Don't leave the previous photo's load error showing. Other messages (e.g. "Saved ...")
-            // are kept, since Save & Next moves to the next photo right after setting them.
+            // are kept, since saving moves to the next photo right after setting them.
             if (_showingLoadError)
             {
                 StatusText = FolderSummary();
@@ -305,37 +313,49 @@ public partial class MainViewModel : ObservableObject
     // No preview means the photo failed to load, so saving it would only fail too.
     private bool CanSave() => CurrentPhoto is not null && PreviewImage is not null && !IsBusy;
 
-    /// <summary>The legacy app's one-click workflow: apply edits, reduce, save a copy, move on.</summary>
+    /// <summary>
+    /// Whether the user asked to save the rest of this folder without the dialog. Lasts until another
+    /// folder is opened; "Save options…" shows the dialog regardless.
+    /// </summary>
+    private bool _saveWithoutAsking;
+
     [RelayCommand(CanExecute = nameof(CanSave))]
-    private async Task SaveAndNextAsync()
+    private Task SaveAsync() => SaveCurrentAsync(ask: !_saveWithoutAsking);
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private Task SaveOptionsAsync() => SaveCurrentAsync(ask: true);
+
+    private async Task SaveCurrentAsync(bool ask)
     {
         var photo = CurrentPhoto!;
-        var output = OutputFolder ?? TryResolveOutputFolder();
-        if (output is null)
+        if ((ask ? AskHowToSave(photo) : NextFreePath(photo)) is not { } destination)
         {
             return;
         }
 
-        OutputFolder = output;
+        bool fullSize = _settings.Purpose.KeepsFullSize();
         var request = new ProcessRequest(
             photo.FullPath,
-            Path.Combine(output, PhotoFolder.OutputFileName(photo.FullPath)),
+            destination,
             BuildOperations(),
-            _settings.ReduceImages ? _settings.MaxWidth : null,
-            _settings.ReduceImages ? _settings.MaxHeight : null,
-            _settings.JpegQuality);
+            fullSize ? null : _settings.MaxWidth,
+            fullSize ? null : _settings.MaxHeight,
+            _settings.Purpose.JpegQuality(),
+            _settings.Purpose.AllowsRecompression());
 
         string saved;
         IsBusy = true;
         try
         {
             var result = await _processor.ProcessAsync(request);
-            saved = $"Saved {PhotoFolder.OutputFileName(photo.FullPath)} ({result.Width} × {result.Height}) to {output}";
+            var name = Path.GetFileName(destination);
+            saved = $"Saved {name} ({result.Width} × {result.Height}) to {Path.GetDirectoryName(destination)}";
             StatusText = saved;
+            ShowSavedMessage($"Saved as {name}");
         }
         catch (Exception ex)
         {
-            _dialogs.ShowError("Could not save photo", $"{photo.Name}\n\n{ex.Message}");
+            _dialogs.ShowError("Could not save picture", $"{photo.Name}\n\n{ex.Message}");
             return;
         }
         finally
@@ -343,7 +363,8 @@ public partial class MainViewModel : ObservableObject
             IsBusy = false;
         }
 
-        if (CanGoNext())
+        // Don't skip a photo if the user already moved on during the save.
+        if (_settings.GoToNextPicture && CurrentPhoto == photo && CanGoNext())
         {
             Next();
 
@@ -355,14 +376,71 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Shows the save dialog and remembers its choices.</summary>
+    /// <returns>Where to save, or null if cancelled.</returns>
+    private string? AskHowToSave(PhotoItem photo)
+    {
+        var (width, height) = DisplayedPixelSize();
+        var crop = CropArea();
+        if (crop is { } area)
+        {
+            var pixels = area.ToPixels(width, height);
+            (width, height) = (pixels.Width, pixels.Height);
+        }
+
+        var dialog = new SaveViewModel(
+            _settings, photo.FullPath, width, height, crop is not null, _saveWithoutAsking, _outputResolver, _dialogs);
+        if (!_dialogs.EditSave(dialog))
+        {
+            return null;
+        }
+
+        _settings = dialog.ToSettings();
+        _settingsStore.Save(_settings);
+        _saveWithoutAsking = dialog.UseForFolder;
+        OutputFolder = PreferredOutputFolder();
+        return dialog.DestinationPath;
+    }
+
+    /// <summary>Where to save without asking: the photo's own name, numbered if it is taken.</summary>
+    private string NextFreePath(PhotoItem photo)
+    {
+        var folder = _outputResolver.Preferred(_settings, Path.GetDirectoryName(photo.FullPath)!);
+        return Path.Combine(folder, OutputFileNames.FirstFree(folder, PhotoFolder.OutputFileName(photo.FullPath)));
+    }
+
+    /// <summary>
+    /// "Saved as ..." shown over the picture for a few seconds, since with no dialog and the same
+    /// picture still showing it could look as if nothing happened. Null when there is none.
+    /// </summary>
+    [ObservableProperty]
+    private string? _savedMessage;
+
+    private CancellationTokenSource? _savedMessageTimer;
+
+    private async void ShowSavedMessage(string message)
+    {
+        _savedMessageTimer?.Cancel();
+        var timer = _savedMessageTimer = new CancellationTokenSource();
+        SavedMessage = message;
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(4), timer.Token);
+            SavedMessage = null;
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer message took its place.
+        }
+    }
+
     private bool CanRunBatch() => CurrentFolder is not null && !IsBusy;
 
     // TODO: dedicated BatchDialog with a progress bar and Cancel button.
     [RelayCommand(CanExecute = nameof(CanRunBatch))]
     private async Task BatchResizeAsync()
     {
-        var output = OutputFolder ?? TryResolveOutputFolder();
-        if (output is null)
+        if (TryResolveOutputFolder() is not { } output)
         {
             return;
         }
@@ -370,7 +448,10 @@ public partial class MainViewModel : ObservableObject
         if (!_dialogs.Confirm(
                 "Batch resize",
                 $"Reduce all {Photos.Count} photos to fit within {_settings.MaxWidth} × {_settings.MaxHeight} " +
-                $"and save the copies to:\n\n{output}\n\nYour originals will not be changed."))
+                $"and save the copies to:\n\n{output}\n\n" +
+                $"Picture quality: {PurposeChoices.TextFor(_settings.Purpose)}\n\n" +
+                BatchReplaceNote(output) +
+                "Your originals will not be changed."))
         {
             return;
         }
@@ -385,7 +466,7 @@ public partial class MainViewModel : ObservableObject
                 output,
                 _settings.MaxWidth,
                 _settings.MaxHeight,
-                _settings.JpegQuality,
+                _settings.Purpose,
                 progress);
 
             StatusText = result.Failures.Count == 0
@@ -398,12 +479,33 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Warns about copies from earlier saves that a batch would replace; empty if there are none.</summary>
+    private string BatchReplaceNote(string output)
+    {
+        if (OutputFileNames.IsSameFolder(output, CurrentFolder!))
+        {
+            return ""; // nothing in the originals' folder is ever replaced; the copies get new names
+        }
+
+        int count = Photos
+            .Select(p => PhotoFolder.OutputFileName(p.FullPath))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count(name => File.Exists(Path.Combine(output, name)));
+
+        return count switch
+        {
+            0 => "",
+            1 => "1 picture already in that folder has the same name and will be replaced.\n\n",
+            _ => $"{count} pictures already in that folder have the same names and will be replaced.\n\n",
+        };
+    }
+
     // ---- Settings ----
 
     [RelayCommand]
     private void OpenSettings()
     {
-        var editor = new SettingsViewModel(_settings, _dialogs);
+        var editor = new SettingsViewModel(_settings);
         if (!_dialogs.EditSettings(editor))
         {
             return;
@@ -411,8 +513,11 @@ public partial class MainViewModel : ObservableObject
 
         _settings = editor.ToSettings();
         _settingsStore.Save(_settings);
-        OutputFolder = TryResolveOutputFolder();
     }
+
+    /// <summary>The folder saves will go to, for display; doesn't create it.</summary>
+    private string? PreferredOutputFolder() =>
+        CurrentFolder is null ? null : _outputResolver.Preferred(_settings, CurrentFolder);
 
     private string? TryResolveOutputFolder()
     {

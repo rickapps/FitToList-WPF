@@ -8,7 +8,9 @@ namespace FitToList.Desktop.Services;
 
 public sealed class DialogService : IDialogService
 {
-    private static Window? Owner => Application.Current?.MainWindow;
+    /// <summary>The window in use: a message from within a dialog must belong to that dialog.</summary>
+    private static Window? Owner =>
+        Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? Application.Current?.MainWindow;
 
     public string? PickFolder(string? currentFolder, string title = "Choose a folder of photos")
     {
@@ -28,9 +30,12 @@ public sealed class DialogService : IDialogService
         return dialog.ShowDialog(Owner) == true ? dialog.FolderName : null;
     }
 
-    public bool EditSettings(SettingsViewModel settings)
+    public bool EditSettings(SettingsViewModel settings) => ShowModal(new SettingsWindow(settings));
+
+    public bool EditSave(SaveViewModel save) => ShowModal(new SaveWindow(save));
+
+    private static bool ShowModal(Window window)
     {
-        var window = new SettingsWindow(settings);
         if (Owner is { IsVisible: true } owner)
         {
             window.Owner = owner;

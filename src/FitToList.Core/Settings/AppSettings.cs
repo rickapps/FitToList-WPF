@@ -30,11 +30,17 @@ public sealed record AppSettings
     /// <summary>Old key: Folder.</summary>
     public OutputFolderKind OutputFolderKind { get; init; } = OutputFolderKind.Desktop;
 
-    /// <summary>Used when <see cref="OutputFolderKind"/> is Custom (old key: Target).</summary>
+    /// <summary>
+    /// The last folder the user picked (old key: Target). Used when <see cref="OutputFolderKind"/> is
+    /// Custom, and remembered otherwise so the save dialog can offer it again.
+    /// </summary>
     public string? CustomOutputFolder { get; init; }
 
-    /// <summary>Reduce photos larger than the maximum size (old key: Resize).</summary>
-    public bool ReduceImages { get; init; } = true;
+    /// <summary>What the last saved picture was for; decides its quality and whether it is reduced (old key: Resize).</summary>
+    public PicturePurpose Purpose { get; init; } = PicturePurpose.Web;
+
+    /// <summary>Move to the next photo after saving.</summary>
+    public bool GoToNextPicture { get; init; } = true;
 
     /// <summary>Smallest maximum width or height the settings allow, in pixels.</summary>
     public const int MinSizeLimit = 16;
@@ -49,7 +55,4 @@ public sealed record AppSettings
 
     /// <summary>Units shown in the UI; sizes are always stored in pixels (old key: Units).</summary>
     public MeasurementUnit Units { get; init; } = MeasurementUnit.Pixels;
-
-    /// <summary>JPEG quality, 1–100; Settings offers only the <see cref="JpegQualityLevels"/>.</summary>
-    public int JpegQuality { get; init; } = JpegQualityLevels.Web;
 }

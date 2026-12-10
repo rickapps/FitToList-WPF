@@ -10,7 +10,7 @@ A modern rewrite of the 2000s shareware app of the same name
 ## Features (planned)
 
 - Open a folder (or drag a photo onto the window) and step through its photos
-- Crop rectangle that keeps its size from photo to photo; double-click to crop, save and advance
+- Crop rectangle that keeps its size from photo to photo; double-click to crop and save
 - Rotate 90°, mirror, flip, and fine-rotate to level crooked scans
 - Resize to fit within a maximum size, whichever way the photo is oriented, with no stretching
 - Batch-resize a whole folder

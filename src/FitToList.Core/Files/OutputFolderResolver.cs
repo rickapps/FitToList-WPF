@@ -29,23 +29,26 @@ public sealed class OutputFolderResolver
         _pictures = picturesFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
     }
 
+    /// <summary>The folder the settings ask for, without creating it or checking that it can be used.</summary>
+    public string Preferred(AppSettings settings, string sourceFolder) => settings.OutputFolderKind switch
+    {
+        OutputFolderKind.ProcessedSubfolder => Path.Combine(sourceFolder, ProcessedSubfolderName),
+        OutputFolderKind.Custom when !string.IsNullOrWhiteSpace(settings.CustomOutputFolder) => settings.CustomOutputFolder,
+        _ => Path.Combine(_desktop, DefaultFolderName),
+    };
+
+    /// <summary>Creates the folder if needed; false if photos can't be saved there.</summary>
+    public bool CanSaveTo(string folder) => _canWrite(folder);
+
+    /// <summary>The preferred folder if it can be used, otherwise a fallback.</summary>
     public string Resolve(AppSettings settings, string sourceFolder)
     {
-        string? preferred = settings.OutputFolderKind switch
-        {
-            OutputFolderKind.ProcessedSubfolder => Path.Combine(sourceFolder, ProcessedSubfolderName),
-            OutputFolderKind.Custom => settings.CustomOutputFolder,
-            _ => null,
-        };
-
-        var candidates = new List<string>();
-        if (!string.IsNullOrWhiteSpace(preferred))
-        {
-            candidates.Add(preferred);
-        }
-
-        candidates.Add(Path.Combine(_desktop, DefaultFolderName));
-        candidates.Add(Path.Combine(_pictures, DefaultFolderName));
+        string[] candidates =
+        [
+            Preferred(settings, sourceFolder),
+            Path.Combine(_desktop, DefaultFolderName),
+            Path.Combine(_pictures, DefaultFolderName),
+        ];
 
         foreach (var candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
         {

@@ -1,5 +1,6 @@
 using FitToList.Core.Files;
 using FitToList.Core.Imaging;
+using FitToList.Core.Settings;
 
 namespace FitToList.Core.Batch;
 
@@ -9,7 +10,11 @@ public sealed record BatchFailure(string File, string Error);
 
 public sealed record BatchResult(int Succeeded, IReadOnlyList<BatchFailure> Failures);
 
-/// <summary>Resizes a whole folder unattended (replaces CBulkProcess). Originals are never changed.</summary>
+/// <summary>
+/// Resizes a whole folder unattended (replaces CBulkProcess). Always reduces to the maximum size; the
+/// purpose only sets the quality. Originals are never changed: a copy that would land on a file in
+/// their folder, or on another copy from the same run, gets a numbered name instead.
+/// </summary>
 public sealed class BatchProcessor(IImageProcessor processor)
 {
     public async Task<BatchResult> RunAsync(
@@ -17,12 +22,13 @@ public sealed class BatchProcessor(IImageProcessor processor)
         string outputFolder,
         int maxWidth,
         int maxHeight,
-        int quality,
+        PicturePurpose purpose,
         IProgress<BatchProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         var list = files.ToList();
         var failures = new List<BatchFailure>();
+        var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int completed = 0;
 
         foreach (var file in list)
@@ -30,13 +36,22 @@ public sealed class BatchProcessor(IImageProcessor processor)
             cancellationToken.ThrowIfCancellationRequested();
 
             // TODO: setting to convert WebP, PNG etc. to .jpg too, for sites that only accept JPEG.
+            bool intoOriginals = OutputFileNames.IsSameFolder(outputFolder, Path.GetDirectoryName(Path.GetFullPath(file))!);
+            var name = OutputFileNames.FirstFree(
+                outputFolder,
+                PhotoFolder.OutputFileName(file),
+                path => written.Contains(path) || (intoOriginals && File.Exists(path)));
+            var destination = Path.Combine(outputFolder, name);
+            written.Add(destination);
+
             var request = new ProcessRequest(
                 file,
-                Path.Combine(outputFolder, PhotoFolder.OutputFileName(file)),
+                destination,
                 Operations: [],
                 maxWidth,
                 maxHeight,
-                quality);
+                purpose.JpegQuality(),
+                purpose.AllowsRecompression());
 
             try
             {

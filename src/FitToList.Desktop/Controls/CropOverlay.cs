@@ -8,7 +8,7 @@ namespace FitToList.Desktop.Controls;
 /// The crop rectangle, drawn over the picture (replaces the legacy CCropperView mouse tracking).
 /// Lay it out exactly over the displayed picture. Drag to draw a rectangle, drag its edges or corners
 /// to resize it, drag inside it to move it; a click outside removes it. A double-click runs
-/// <see cref="DoubleClickCommand"/> (crop + save + next).
+/// <see cref="DoubleClickCommand"/> (save).
 /// </summary>
 /// <remarks>
 /// <see cref="Selection"/> is stored as fractions of the picture (0–1), so the rectangle keeps its

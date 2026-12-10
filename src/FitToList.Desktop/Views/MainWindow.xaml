@@ -17,7 +17,8 @@
         <KeyBinding Key="PageUp" Command="{Binding PreviousCommand}" />
         <KeyBinding Modifiers="Control" Key="L" Command="{Binding RotateLeftCommand}" />
         <KeyBinding Modifiers="Control" Key="R" Command="{Binding RotateRightCommand}" />
-        <KeyBinding Modifiers="Control" Key="S" Command="{Binding SaveAndNextCommand}" />
+        <KeyBinding Modifiers="Control" Key="S" Command="{Binding SaveCommand}" />
+        <KeyBinding Modifiers="Control+Shift" Key="S" Command="{Binding SaveOptionsCommand}" />
         <KeyBinding Key="Escape" Command="{Binding ClearCropCommand}" />
     </Window.InputBindings>
 
@@ -37,8 +38,10 @@
                 <Button Content="Flip" Command="{Binding FlipCommand}" />
                 <Button Content="Reset" Command="{Binding ResetEditsCommand}" />
                 <Separator />
-                <Button Content="Save &amp; Next" Command="{Binding SaveAndNextCommand}"
-                        FontWeight="Bold" ToolTip="Ctrl+S" />
+                <Button Content="Save" Command="{Binding SaveCommand}"
+                        FontWeight="Bold" ToolTip="Ctrl+S, or double-click the picture" />
+                <Button Content="Save options…" Command="{Binding SaveOptionsCommand}"
+                        ToolTip="Save, choosing the name, folder and size first (Ctrl+Shift+S)" />
                 <Separator />
                 <Button Content="Batch resize…" Command="{Binding BatchResizeCommand}" />
             </ToolBar>

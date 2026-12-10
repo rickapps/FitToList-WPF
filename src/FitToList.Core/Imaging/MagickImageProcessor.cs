@@ -11,6 +11,16 @@ public sealed class MagickImageProcessor : IImageProcessor
     private static ProcessResult Process(ProcessRequest request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
+        // The last line of defence for "originals are never modified"; callers choose another name first.
+        if (string.Equals(
+                Path.GetFullPath(request.SourcePath),
+                Path.GetFullPath(request.DestinationPath),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new IOException("The copy can't have the same name and folder as the original photo.");
+        }
+
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(request.DestinationPath))!);
 
         if (request.Operations.Count == 0 && TryCopyUnchanged(request) is { } copied)
@@ -95,10 +105,8 @@ public sealed class MagickImageProcessor : IImageProcessor
     private static ProcessResult? TryCopyUnchanged(ProcessRequest request)
     {
         // Only a same-format copy is "unchanged"; e.g. .heic → .jpg must be converted.
-        if (!string.Equals(
-                Path.GetExtension(request.SourcePath),
-                Path.GetExtension(request.DestinationPath),
-                StringComparison.OrdinalIgnoreCase))
+        var format = FormatOf(request.SourcePath);
+        if (format != FormatOf(request.DestinationPath))
         {
             return null;
         }
@@ -117,7 +125,46 @@ public sealed class MagickImageProcessor : IImageProcessor
             }
         }
 
+        // Report the size as shown: photos tagged as turned a quarter are stored with the sides swapped.
+        if (info.Orientation is Orientation.LeftTop or Orientation.RightTop
+            or Orientation.RightBottom or Orientation.LeftBottom)
+        {
+            (width, height) = (height, width);
+        }
+
+        if (request.RecompressIfSmaller && format == ".jpg" && TryRecompress(request))
+        {
+            return new ProcessResult(width, height, CopiedUnchanged: false);
+        }
+
         File.Copy(request.SourcePath, request.DestinationPath, overwrite: true);
         return new ProcessResult(width, height, CopiedUnchanged: true);
     }
+
+    /// <summary>Re-saving a JPEG always loses a little detail, so it must save at least this much of the file size.</summary>
+    private const double WorthwhileSaving = 0.10;
+
+    private static bool TryRecompress(ProcessRequest request)
+    {
+        using var image = new MagickImage(request.SourcePath);
+        image.AutoOrient();
+        image.Quality = (uint)Math.Clamp(request.Quality, 1, 100);
+        var bytes = image.ToByteArray(MagickFormat.Jpeg);
+
+        if (bytes.Length > new FileInfo(request.SourcePath).Length * (1 - WorthwhileSaving))
+        {
+            return false;
+        }
+
+        File.WriteAllBytes(request.DestinationPath, bytes);
+        return true;
+    }
+
+    /// <summary>The extension in lower case, with the two spellings of JPEG and TIFF treated alike.</summary>
+    private static string FormatOf(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".jpeg" => ".jpg",
+        ".tiff" => ".tif",
+        var extension => extension,
+    };
 }

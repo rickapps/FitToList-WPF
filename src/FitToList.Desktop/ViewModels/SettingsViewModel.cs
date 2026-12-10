@@ -3,50 +3,29 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FitToList.Core.Settings;
 using FitToList.Core.Units;
-using FitToList.Desktop.Services;
 
 namespace FitToList.Desktop.ViewModels;
 
 /// <summary>
-/// The Settings dialog (the legacy app's "Processing Details"): where copies are saved, the maximum
-/// size, the units it is shown in, and JPEG quality. Sizes are kept in pixels; the text boxes show
-/// them in the chosen units, so switching units back and forth doesn't change the size by rounding.
+/// The Settings dialog: the maximum size and the units it is shown in. (Where pictures are saved and what
+/// they are for is asked by the save dialog.) Sizes are kept in pixels; the text boxes show them in the
+/// chosen units, so switching units back and forth doesn't change the size by rounding.
 /// </summary>
 public partial class SettingsViewModel : ObservableObject
 {
     private readonly AppSettings _original;
-    private readonly IDialogService _dialogs;
     private int _widthPixels;
     private int _heightPixels;
     private bool _updatingText;
 
-    public SettingsViewModel(AppSettings settings, IDialogService dialogs)
+    public SettingsViewModel(AppSettings settings)
     {
         _original = settings;
-        _dialogs = dialogs;
         _widthPixels = settings.MaxWidth;
         _heightPixels = settings.MaxHeight;
-        _outputFolderKind = settings.OutputFolderKind;
-        _customOutputFolder = settings.CustomOutputFolder;
-        _reduceImages = settings.ReduceImages;
-        _jpegQuality = JpegQualityLevels.Nearest(settings.JpegQuality);
         _units = settings.Units;
         RefreshSizeText();
     }
-
-    public IReadOnlyList<Choice<OutputFolderKind>> OutputFolderChoices { get; } =
-    [
-        new(OutputFolderKind.Desktop, "\"FitToList Photos\" folder on the desktop"),
-        new(OutputFolderKind.ProcessedSubfolder, "\"Processed\" folder inside the photos' folder"),
-        new(OutputFolderKind.Custom, "A folder I choose"),
-    ];
-
-    public IReadOnlyList<Choice<int>> JpegQualityChoices { get; } =
-    [
-        new(JpegQualityLevels.Email, "Emails and text messages"),
-        new(JpegQualityLevels.Web, "Listing sites and other web pages"),
-        new(JpegQualityLevels.Best, "Best quality, to show fine detail"),
-    ];
 
     public IReadOnlyList<Choice<MeasurementUnit>> UnitChoices { get; } =
     [
@@ -54,31 +33,6 @@ public partial class SettingsViewModel : ObservableObject
         new(MeasurementUnit.Inches, "inches"),
         new(MeasurementUnit.Centimeters, "centimeters"),
     ];
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCustomFolder))]
-    [NotifyPropertyChangedFor(nameof(ShowFallbackNote))]
-    [NotifyPropertyChangedFor(nameof(Error))]
-    [NotifyCanExecuteChangedFor(nameof(AcceptCommand))]
-    private OutputFolderKind _outputFolderKind;
-
-    public bool IsCustomFolder => OutputFolderKind == OutputFolderKind.Custom;
-
-    /// <summary>
-    /// Whether to explain the fallback to the desktop folder for a folder that can't be written to.
-    /// Not needed when the desktop folder is already the choice.
-    /// </summary>
-    public bool ShowFallbackNote => OutputFolderKind != OutputFolderKind.Desktop;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Error))]
-    [NotifyCanExecuteChangedFor(nameof(AcceptCommand))]
-    private string? _customOutputFolder;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Error))]
-    [NotifyCanExecuteChangedFor(nameof(AcceptCommand))]
-    private bool _reduceImages;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SizeNote))]
@@ -94,9 +48,6 @@ public partial class SettingsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(AcceptCommand))]
     private string _maxHeightText = "";
 
-    [ObservableProperty]
-    private int _jpegQuality;
-
     public string SizeNote => Units == MeasurementUnit.Pixels
         ? SizeNoteBase
         : SizeNoteBase + "\nInches and centimeters are converted at 96 pixels per inch, the usual size on screen.";
@@ -108,16 +59,6 @@ public partial class SettingsViewModel : ObservableObject
     {
         get
         {
-            if (IsCustomFolder && string.IsNullOrWhiteSpace(CustomOutputFolder))
-            {
-                return "Choose a folder for the processed photos.";
-            }
-
-            if (!ReduceImages)
-            {
-                return null;
-            }
-
             if (_widthPixels == 0 || _heightPixels == 0)
             {
                 return "Enter the maximum width and height as numbers.";
@@ -180,22 +121,9 @@ public partial class SettingsViewModel : ObservableObject
         : UnitConverter.ToDisplay(pixels, Units).ToString("0.#", CultureInfo.CurrentCulture);
 
     [RelayCommand]
-    private void Browse()
-    {
-        if (_dialogs.PickFolder(CustomOutputFolder, "Choose a folder for processed photos") is { } folder)
-        {
-            CustomOutputFolder = folder;
-            OutputFolderKind = OutputFolderKind.Custom;
-        }
-    }
-
-    [RelayCommand]
     private void RestoreDefaults()
     {
         var defaults = new AppSettings();
-        OutputFolderKind = defaults.OutputFolderKind;
-        ReduceImages = defaults.ReduceImages;
-        JpegQuality = defaults.JpegQuality;
         _widthPixels = defaults.MaxWidth;
         _heightPixels = defaults.MaxHeight;
         Units = defaults.Units;
@@ -210,22 +138,11 @@ public partial class SettingsViewModel : ObservableObject
 
     public event EventHandler? Accepted;
 
-    /// <summary>The settings as edited. A size left invalid while reducing is off keeps its old value.</summary>
+    /// <summary>The settings as edited.</summary>
     public AppSettings ToSettings() => _original with
     {
-        OutputFolderKind = OutputFolderKind,
-        CustomOutputFolder = string.IsNullOrWhiteSpace(CustomOutputFolder) ? null : CustomOutputFolder,
-        ReduceImages = ReduceImages,
-        MaxWidth = OutOfRange(_widthPixels) ? _original.MaxWidth : _widthPixels,
-        MaxHeight = OutOfRange(_heightPixels) ? _original.MaxHeight : _heightPixels,
+        MaxWidth = _widthPixels,
+        MaxHeight = _heightPixels,
         Units = Units,
-        JpegQuality = JpegQuality,
     };
-}
-
-/// <summary>An option for a ComboBox: the value and the text shown for it.</summary>
-public sealed record Choice<T>(T Value, string Text)
-{
-    /// <summary>Read by screen readers and UI Automation.</summary>
-    public override string ToString() => Text;
 }

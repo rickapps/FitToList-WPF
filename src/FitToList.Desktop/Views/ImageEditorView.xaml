@@ -27,9 +27,24 @@
                 </Image.LayoutTransform>
             </Image>
 
-            <!-- Crop rectangle: drag to draw, resize or move; double-click = crop + save + next. -->
+            <!-- Crop rectangle: drag to draw, resize or move; double-click = save. -->
             <controls:CropOverlay Selection="{Binding CropSelection}"
-                                  DoubleClickCommand="{Binding SaveAndNextCommand}" />
+                                  DoubleClickCommand="{Binding SaveCommand}" />
         </Grid>
+
+        <!-- "Saved as ..." shown for a few seconds after each save; clicks go through to the picture. -->
+        <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24"
+                Padding="18,10" CornerRadius="6" Background="#E0202020" IsHitTestVisible="False">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SavedMessage}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <TextBlock Text="{Binding SavedMessage}" Foreground="White" FontSize="16" TextWrapping="Wrap" />
+        </Border>
     </Grid>
 </UserControl>
