@@ -3,12 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:controls="clr-namespace:FitToList.Desktop.Controls"
         xmlns:views="clr-namespace:FitToList.Desktop.Views"
         xmlns:vm="clr-namespace:FitToList.Desktop.ViewModels"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
-        Title="Fit To List"
-        Width="1100" Height="720" MinWidth="640" MinHeight="400"
+        Title="{Binding WindowTitle}"
+        Width="1100" Height="720" MinWidth="960" MinHeight="600"
         AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
 
     <Window.InputBindings>
@@ -22,60 +23,171 @@
         <KeyBinding Key="Escape" Command="{Binding ClearCropCommand}" />
     </Window.InputBindings>
 
-    <DockPanel>
-        <!-- TODO: replace text with icons (Resources/), add tooltips. -->
-        <ToolBarTray DockPanel.Dock="Top">
-            <ToolBar>
-                <Button Content="Open folder…" Command="{Binding OpenFolderCommand}" ToolTip="Ctrl+O" />
-                <Button Content="Settings…" Command="{Binding OpenSettingsCommand}" />
-                <Separator />
-                <Button Content="◀ Previous" Command="{Binding PreviousCommand}" ToolTip="Page Up" />
-                <Button Content="Next ▶" Command="{Binding NextCommand}" ToolTip="Page Down" />
-                <Separator />
-                <Button Content="⟲ Left" Command="{Binding RotateLeftCommand}" ToolTip="Ctrl+L" />
-                <Button Content="⟳ Right" Command="{Binding RotateRightCommand}" ToolTip="Ctrl+R" />
-                <Button Content="Mirror" Command="{Binding MirrorCommand}" />
-                <Button Content="Flip" Command="{Binding FlipCommand}" />
-                <Button Content="Reset" Command="{Binding ResetEditsCommand}" />
-                <Separator />
-                <Button Content="Save" Command="{Binding SaveCommand}"
-                        FontWeight="Bold" ToolTip="Ctrl+S, or double-click the picture" />
-                <Button Content="Save options…" Command="{Binding SaveOptionsCommand}"
-                        ToolTip="Save, choosing the name, folder and size first (Ctrl+Shift+S)" />
-                <Separator />
-                <Button Content="Resize all…" Command="{Binding BatchResizeCommand}"
-                        ToolTip="Save smaller copies of all the pictures in this folder" />
-            </ToolBar>
-        </ToolBarTray>
+    <Window.Resources>
+        <!-- A row of the photo list: status icon and file name. The photo showing now is a raised, bold row. -->
+        <Style x:Key="PhotoRow" TargetType="ListBoxItem">
+            <Setter Property="ToolTip" Value="Not done yet" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name, StringFormat='{}{0}, not done yet'}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid Height="32" Margin="0,0,0,1" Background="Transparent">
+                            <!-- Separate from the text, which a shadow would blur. -->
+                            <Border x:Name="Row" CornerRadius="4" Margin="2,1" />
+                            <DockPanel Margin="10,0">
+                                <Grid Width="18" Height="18" Margin="0,0,10,0">
+                                    <Ellipse x:Name="Circle" Margin="1" Fill="White" Stroke="#8A8A8A" StrokeThickness="1.5" />
+                                    <Path x:Name="Mark" Stroke="White" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                </Grid>
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#0D000000" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                <Setter TargetName="Circle" Property="Fill" Value="#0F7B3B" />
+                                <Setter TargetName="Circle" Property="StrokeThickness" Value="0" />
+                                <Setter TargetName="Mark" Property="Data" Value="M5.6 9.4l2.3 2.3 4.5 -4.9" />
+                            </DataTrigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="White" />
+                                <Setter TargetName="Row" Property="Effect">
+                                    <Setter.Value>
+                                        <DropShadowEffect BlurRadius="4" ShadowDepth="1" Direction="270" Opacity="0.2" />
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter TargetName="Circle" Property="Fill" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                <Setter TargetName="Circle" Property="StrokeThickness" Value="0" />
+                                <Setter TargetName="Mark" Property="Data" Value="M7.5 5.6l3.8 3.4 -3.8 3.4z" />
+                                <Setter TargetName="Mark" Property="Fill" Value="White" />
+                                <Setter TargetName="Mark" Property="StrokeThickness" Value="0" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsDone}" Value="True">
+                    <Setter Property="ToolTip" Value="Done: a copy is saved" />
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Name, StringFormat='{}{0}, done'}" />
+                </DataTrigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="ToolTip" Value="Showing now" />
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Name, StringFormat='{}{0}, showing now'}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
 
-        <StatusBar DockPanel.Dock="Bottom">
-            <StatusBarItem>
-                <TextBlock Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
-            </StatusBarItem>
-            <StatusBarItem DockPanel.Dock="Right">
-                <TextBlock Text="{Binding CropSizeText}" Margin="12,0" />
-            </StatusBarItem>
-            <StatusBarItem HorizontalAlignment="Right">
-                <TextBlock Text="{Binding OutputFolder, StringFormat='Saving to: {0}'}" />
-            </StatusBarItem>
-        </StatusBar>
+    <DockPanel>
+        <!-- TODO: Straighten… (after Turn right) and Help (after Settings), once they exist.
+             TODO: when narrow, drop the words from the less-used buttons before using the overflow menu. -->
+        <DockPanel DockPanel.Dock="Top" Margin="10,4,10,8">
+            <controls:CommandButton DockPanel.Dock="Right" Icon="{StaticResource SettingsIcon}" Text="Settings"
+                                    Command="{Binding OpenSettingsCommand}" />
+            <ToolBar Style="{StaticResource CommandToolBar}">
+                <controls:CommandButton Icon="{StaticResource OpenIcon}" Text="Open photos"
+                                        Command="{Binding OpenFolderCommand}" ToolTip="Open a folder of photos (Ctrl+O)" />
+                <Border Style="{StaticResource ToolbarSeparator}" />
+                <controls:CommandButton Icon="{StaticResource TurnLeftIcon}" Text="Turn left"
+                                        Command="{Binding RotateLeftCommand}" ToolTip="Ctrl+L" />
+                <controls:CommandButton Icon="{StaticResource TurnRightIcon}" Text="Turn right"
+                                        Command="{Binding RotateRightCommand}" ToolTip="Ctrl+R" />
+                <controls:CommandButton Icon="{StaticResource MirrorIcon}" Text="Mirror"
+                                        Command="{Binding MirrorCommand}" ToolTip="Swap left and right" />
+                <controls:CommandButton Icon="{StaticResource UpsideDownIcon}" Text="Upside down"
+                                        Command="{Binding FlipCommand}" ToolTip="Swap top and bottom" />
+                <controls:CommandButton Icon="{StaticResource StartOverIcon}" Text="Start over"
+                                        Command="{Binding StartOverCommand}" ToolTip="Undo everything you've done to this photo" />
+                <Border Style="{StaticResource ToolbarSeparator}" />
+                <StackPanel Orientation="Horizontal" Margin="4,0" ToolBar.OverflowMode="Never">
+                    <controls:CommandButton Style="{StaticResource AccentCommandButton}" CornerRadius="6,0,0,6" Padding="14,0"
+                                            Icon="{StaticResource SaveIcon}" Text="Save copy"
+                                            Command="{Binding SaveCommand}" ToolTip="Ctrl+S, or double-click the photo" />
+                    <controls:CommandButton Style="{StaticResource AccentCommandButton}" CornerRadius="0,6,6,0" Margin="1,0,0,0"
+                                            Width="36" Padding="0" Icon="{StaticResource ArrowDownIcon}"
+                                            AutomationProperties.Name="Save options"
+                                            Command="{Binding SaveOptionsCommand}"
+                                            ToolTip="Choose the name, folder and size, then save (Ctrl+Shift+S)" />
+                </StackPanel>
+                <controls:CommandButton Icon="{StaticResource ResizeAllIcon}" Text="Resize all…"
+                                        Command="{Binding BatchResizeCommand}"
+                                        ToolTip="Save smaller copies of all the photos in this folder" />
+            </ToolBar>
+        </DockPanel>
 
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="260" MinWidth="150" />
-                <ColumnDefinition Width="5" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="280" MinWidth="220" />
+                <ColumnDefinition Width="4" />
+                <ColumnDefinition Width="*" MinWidth="200" />
             </Grid.ColumnDefinitions>
 
-            <!-- TODO: thumbnails and processed/unprocessed status icons. -->
-            <ListBox Grid.Column="0"
-                     ItemsSource="{Binding Photos}"
-                     SelectedItem="{Binding CurrentPhoto}"
-                     DisplayMemberPath="Name" />
+            <DockPanel Grid.Column="0">
+                <StackPanel DockPanel.Dock="Top" Margin="16,12,16,10">
+                    <TextBlock Text="{Binding FolderName}" ToolTip="{Binding CurrentFolder}"
+                               FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding PhotoCounts}" FontSize="12" Margin="0,2,0,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
 
-            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" />
+                <!-- Only a hint: photos can be dropped anywhere on the window. -->
+                <Grid DockPanel.Dock="Bottom" Margin="12,8,12,12">
+                    <Rectangle Stroke="#C4C4C4" StrokeThickness="1.5" StrokeDashArray="3 3" RadiusX="8" RadiusY="8" />
+                    <TextBlock Text="Drop photos or a folder here" FontSize="12" Margin="10" TextWrapping="Wrap"
+                               HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </Grid>
 
-            <views:ImageEditorView Grid.Column="2" />
+                <ListBox ItemsSource="{Binding Photos}" SelectedItem="{Binding CurrentPhoto}"
+                         ItemContainerStyle="{StaticResource PhotoRow}" SelectionChanged="OnPhotoSelected"
+                         Background="Transparent" BorderThickness="0" Padding="6,0" FontSize="13"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         AutomationProperties.Name="Photos" />
+            </DockPanel>
+
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" />
+
+            <DockPanel Grid.Column="2">
+                <!-- TODO: Fit / Actual size on the right, with zoom. -->
+                <Grid DockPanel.Dock="Bottom" Margin="16,10,16,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="290" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel HorizontalAlignment="Left" ToolTip="{Binding OutputFolder}">
+                        <DockPanel.Style>
+                            <Style TargetType="DockPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding OutputFolder}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Hidden" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DockPanel.Style>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Change" FontSize="13"
+                                Margin="4,0,12,0" AutomationProperties.Name="Change where copies go"
+                                Command="{Binding ChangeOutputFolderCommand}" />
+                        <TextBlock VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis"><Run
+                            Text="Copies go to " /><Run Text="{Binding OutputFolderText, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                    </DockPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button Content="‹  Previous" Command="{Binding PreviousCommand}" ToolTip="Page Up"
+                                AutomationProperties.Name="Previous" MinWidth="96" />
+                        <TextBlock Text="{Binding PositionText}" VerticalAlignment="Center" TextAlignment="Center"
+                                   MinWidth="130" FontSize="13" />
+                        <Button Content="Next  ›" Command="{Binding NextCommand}" ToolTip="Page Down"
+                                AutomationProperties.Name="Next" MinWidth="96" />
+                    </StackPanel>
+                </Grid>
+                <views:PhotoLineView DockPanel.Dock="Top" />
+                <views:ImageEditorView Margin="12,0,16,0" />
+            </DockPanel>
         </Grid>
     </DockPanel>
 </Window>

@@ -38,41 +38,76 @@ public partial class MainViewModel : ObservableObject
         _copies = copies;
         _dialogs = dialogs;
         _settings = settingsStore.Load();
+        PhotoLine = new PhotoLineViewModel(processor, copies, dialogs);
     }
 
     public ObservableCollection<PhotoItem> Photos { get; } = [];
 
+    /// <summary>The line above the photo.</summary>
+    public PhotoLineViewModel PhotoLine { get; }
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FolderName))]
+    [NotifyPropertyChangedFor(nameof(WindowTitle))]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
     private string? _currentFolder;
 
+    public string? FolderName => CurrentFolder is { } folder ? FolderText.Name(folder) : null;
+
+    public string WindowTitle => FolderName is { } name ? $"Fit To List — {name}" : "Fit To List";
+
+    /// <summary>E.g. "462 photos · 12 copies saved"; null while no folder is open.</summary>
     [ObservableProperty]
-    private string? _outputFolder;
+    private string? _photoCounts;
+
+    /// <summary>E.g. "Photo 4 of 462"; null when there is no photo.</summary>
+    public string? PositionText => CurrentPhoto is null ? null : $"Photo {CurrentIndex + 1} of {Photos.Count}";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OutputFolderText))]
+    [NotifyCanExecuteChangedFor(nameof(ChangeOutputFolderCommand))]
+    private string? _outputFolder;
+
+    /// <summary>E.g. "Desktop › FitToList Photos".</summary>
+    public string? OutputFolderText => OutputFolder is { } folder ? FolderText.NameWithParent(folder) : null;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PositionText))]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
     [NotifyCanExecuteChangedFor(nameof(PreviousCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveOptionsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ChangeCopyCommand))]
     private PhotoItem? _currentPhoto;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CropSizeText))]
+    [NotifyPropertyChangedFor(nameof(CropLabel))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveOptionsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ChangeCopyCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RotateLeftCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RotateRightCommand))]
+    [NotifyCanExecuteChangedFor(nameof(MirrorCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FlipCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StartOverCommand))]
     private ImageSource? _previewImage;
 
     // ---- Pending edits for the current photo, previewed via LayoutTransform ----
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CropSizeText))]
+    [NotifyPropertyChangedFor(nameof(CropLabel))]
+    [NotifyCanExecuteChangedFor(nameof(StartOverCommand))]
     private double _rotationDegrees;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PreviewScaleX))]
+    [NotifyCanExecuteChangedFor(nameof(StartOverCommand))]
     private bool _isMirrored;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PreviewScaleY))]
+    [NotifyCanExecuteChangedFor(nameof(StartOverCommand))]
     private bool _isFlipped;
 
     public double PreviewScaleX => IsMirrored ? -1 : 1;
@@ -86,24 +121,37 @@ public partial class MainViewModel : ObservableObject
     /// shows its own crop instead.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CropSizeText))]
+    [NotifyPropertyChangedFor(nameof(CropLabel))]
     [NotifyCanExecuteChangedFor(nameof(ClearCropCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StartOverCommand))]
     private Rect _cropSelection = Rect.Empty;
 
-    /// <summary>Size of the crop in pixels of the full photo, for the status bar.</summary>
-    public string CropSizeText
+    /// <summary>Shown on the crop frame: its size in pixels of the full photo. Null for no crop.</summary>
+    public string? CropLabel
     {
         get
         {
-            if (CropArea() is not { } area)
+            if (CropArea() is null)
             {
-                return "No crop";
+                return null;
             }
 
-            var (width, height) = DisplayedPixelSize();
-            var pixels = area.ToPixels(width, height);
-            return $"Crop: {pixels.Width} × {pixels.Height}";
+            var (width, height) = EditedPixelSize();
+            return $"Keeping {width} × {height} px";
         }
+    }
+
+    /// <summary>Pixel size of the picture after turning and cropping, before it is made smaller.</summary>
+    private (int Width, int Height) EditedPixelSize()
+    {
+        var (width, height) = DisplayedPixelSize();
+        if (CropArea() is not { } area)
+        {
+            return (width, height);
+        }
+
+        var pixels = area.ToPixels(width, height);
+        return (pixels.Width, pixels.Height);
     }
 
     private RelativeRect? CropArea() => CropSelection.IsEmpty || PreviewImage is null
@@ -131,11 +179,16 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveOptionsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ChangeCopyCommand))]
     [NotifyCanExecuteChangedFor(nameof(BatchResizeCommand))]
     private bool _isBusy;
 
-    [ObservableProperty]
-    private string _statusText = "Open a folder of photos, or drag a photo onto this window.";
+    /// <summary>
+    /// Shown in place of the photo when there is none. TODO: the mockup's first-start and empty-folder screens.
+    /// </summary>
+    public string? EmptyText => CurrentPhoto is not null ? null
+        : CurrentFolder is null ? "Click Open photos, or drag a photo onto this window."
+        : $"There are no photos in {FolderName}.";
 
     // ---- Opening photos ----
 
@@ -206,9 +259,8 @@ public partial class MainViewModel : ObservableObject
         _settingsStore.Save(_settings);
         OutputFolder = PreferredOutputFolder();
 
-        _showingLoadError = false;
-        StatusText = FolderSummary();
-        CurrentPhoto = Photos.FirstOrDefault(); // replaces the summary if this photo can't be opened
+        RefreshDone();
+        CurrentPhoto = Photos.FirstOrDefault();
     }
 
     partial void OnCurrentPhotoChanged(PhotoItem? value)
@@ -217,29 +269,98 @@ public partial class MainViewModel : ObservableObject
         PreviewImage = null;
         if (value is null)
         {
+            PhotoLine.Clear();
             return;
         }
 
         try
         {
             PreviewImage = PreviewLoader.Load(value.FullPath);
-
-            // Don't leave the previous photo's load error showing. Other messages (e.g. "Saved ...")
-            // are kept, since saving moves to the next photo right after setting them.
-            if (_showingLoadError)
-            {
-                StatusText = FolderSummary();
-                _showingLoadError = false;
-            }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            StatusText = $"Could not open {value.Name}: {ex.Message}";
-            _showingLoadError = true;
+            PhotoLine.ShowCannotOpen(value, CanGoNext() ? "Click Next to skip it." : "");
+            return;
+        }
+
+        ShowPhotoLine();
+    }
+
+    /// <summary>Shows the photo in the line above it, looking again for a saved copy.</summary>
+    private void ShowPhotoLine()
+    {
+        if (CurrentPhoto is { } photo && PreviewImage is System.Windows.Media.Imaging.BitmapSource bitmap)
+        {
+            PhotoLine.SetPhoto(photo, bitmap.PixelWidth, bitmap.PixelHeight);
+            _linePhoto = photo;
+            UpdatePhotoLine();
         }
     }
 
-    private bool _showingLoadError;
+    /// <summary>The photo in the line; while another is being opened, changes to the edits aren't for this one.</summary>
+    private PhotoItem? _linePhoto;
+
+    private void UpdatePhotoLine()
+    {
+        if (CurrentPhoto is not { } photo || photo != _linePhoto || PreviewImage is null)
+        {
+            return;
+        }
+
+        var edits = CurrentEdits();
+        var settings = _settings;
+        var (width, height) = EditedPixelSize();
+        PhotoLine.Update(
+            edits,
+            CopyRequest(photo, PhotoFolder.OutputFileName(photo.FullPath), edits),
+            (estimate, failed) => CopyDescription.Describe(
+                photo.Name, width, height, settings.Purpose, settings.MaxWidth, settings.MaxHeight, estimate, failed));
+    }
+
+    partial void OnRotationDegreesChanged(double value) => UpdatePhotoLine();
+
+    partial void OnIsMirroredChanged(bool value) => UpdatePhotoLine();
+
+    partial void OnIsFlippedChanged(bool value) => UpdatePhotoLine();
+
+    partial void OnCropSelectionChanged(Rect value) => UpdatePhotoLine();
+
+    private int _doneRefresh;
+
+    /// <summary>
+    /// Updates the Done icons and the counts. Looking for the copies is done in the background, as they may be
+    /// on a slow or unplugged drive.
+    /// </summary>
+    private async void RefreshDone()
+    {
+        int refresh = ++_doneRefresh;
+        var photos = Photos.ToList();
+        PhotoCounts = CountText(photos.Count(p => p.IsDone));
+
+        var done = await Task.Run(() => photos.Select(p => _copies.Find(p.FullPath)?.HasCopy == true).ToList());
+        if (refresh != _doneRefresh)
+        {
+            return; // a newer one is on its way
+        }
+
+        for (int i = 0; i < photos.Count; i++)
+        {
+            photos[i].IsDone = done[i];
+        }
+
+        PhotoCounts = CountText(done.Count(d => d));
+    }
+
+    private string CountText(int copies)
+    {
+        var photos = Photos.Count == 1 ? "1 photo" : $"{Photos.Count} photos";
+        return copies switch
+        {
+            0 => photos,
+            1 => $"{photos} · 1 copy saved",
+            _ => $"{photos} · {copies} copies saved",
+        };
+    }
 
     /// <summary>The crop to use for photos that don't have their own.</summary>
     private Rect _carriedCrop = Rect.Empty;
@@ -273,10 +394,6 @@ public partial class MainViewModel : ObservableObject
         CropSelection = crop;
     }
 
-    private string FolderSummary() => Photos.Count == 0
-        ? $"No supported photos in {CurrentFolder}"
-        : $"{Photos.Count} photos in {CurrentFolder}";
-
     // ---- Navigation ----
 
     private int CurrentIndex => CurrentPhoto is null ? -1 : Photos.IndexOf(CurrentPhoto);
@@ -293,19 +410,31 @@ public partial class MainViewModel : ObservableObject
 
     // ---- Edits ----
 
-    [RelayCommand]
+    private bool CanEdit() => PreviewImage is not null;
+
+    [RelayCommand(CanExecute = nameof(CanEdit))]
     private void RotateLeft() => RotationDegrees = (RotationDegrees + 270) % 360;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEdit))]
     private void RotateRight() => RotationDegrees = (RotationDegrees + 90) % 360;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEdit))]
     private void Mirror() => IsMirrored = !IsMirrored;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEdit))]
     private void Flip() => IsFlipped = !IsFlipped;
 
-    [RelayCommand]
+    private bool CanStartOver() =>
+        CanEdit() && (RotationDegrees != 0 || IsMirrored || IsFlipped || !CropSelection.IsEmpty);
+
+    /// <summary>Undoes everything done to this photo, the crop included.</summary>
+    [RelayCommand(CanExecute = nameof(CanStartOver))]
+    private void StartOver()
+    {
+        ResetEdits();
+        CropSelection = Rect.Empty;
+    }
+
     private void ResetEdits()
     {
         RotationDegrees = 0;
@@ -343,28 +472,16 @@ public partial class MainViewModel : ObservableObject
         }
 
         var edits = CurrentEdits();
-        bool fullSize = _settings.Purpose.KeepsFullSize();
-        var request = new ProcessRequest(
-            photo.FullPath,
-            destination,
-            edits.ToOperations(),
-            fullSize ? null : _settings.MaxWidth,
-            fullSize ? null : _settings.MaxHeight,
-            _settings.Purpose.JpegQuality(),
-            _settings.Purpose.AllowsRecompression());
-
-        string saved;
+        var request = CopyRequest(photo, destination, edits);
         var originalStamp = FileStamp.Of(photo.FullPath);
         IsBusy = true;
         try
         {
-            var result = await _processor.ProcessAsync(request);
+            await _processor.ProcessAsync(request);
             _copies.Add(photo.FullPath, originalStamp, destination, edits);
             _copies.Save();
-            var name = Path.GetFileName(destination);
-            saved = $"Saved {name} ({result.Width} × {result.Height}) to {Path.GetDirectoryName(destination)}";
-            StatusText = saved;
-            ShowSavedMessage($"Saved as {name}");
+            RefreshDone();
+            ShowSavedMessage($"Saved as {Path.GetFileName(destination)}");
         }
         catch (Exception ex)
         {
@@ -380,34 +497,38 @@ public partial class MainViewModel : ObservableObject
         if (_settings.GoToNextPicture && CurrentPhoto == photo && CanGoNext())
         {
             Next();
-
-            // Keep the confirmation visible if the next photo can't be opened.
-            if (_showingLoadError)
-            {
-                StatusText = $"{saved}. {StatusText}";
-            }
         }
+        else
+        {
+            ShowPhotoLine(); // the copy now exists, or the quality may have been changed
+        }
+    }
+
+    private ProcessRequest CopyRequest(PhotoItem photo, string destination, PhotoEdits edits)
+    {
+        bool fullSize = _settings.Purpose.KeepsFullSize();
+        return new ProcessRequest(
+            photo.FullPath,
+            destination,
+            edits.ToOperations(),
+            fullSize ? null : _settings.MaxWidth,
+            fullSize ? null : _settings.MaxHeight,
+            _settings.Purpose.JpegQuality(),
+            _settings.Purpose.AllowsRecompression());
     }
 
     /// <summary>Shows the save dialog and remembers its choices.</summary>
     /// <returns>Where to save, or null if cancelled.</returns>
     private string? AskHowToSave(PhotoItem photo)
     {
-        var (width, height) = DisplayedPixelSize();
-        var crop = CropArea();
-        if (crop is { } area)
-        {
-            var pixels = area.ToPixels(width, height);
-            (width, height) = (pixels.Width, pixels.Height);
-        }
-
+        var (width, height) = EditedPixelSize();
         var dialog = new SaveViewModel(
             _settings,
             photo.FullPath,
             _copies.FindReplaceableCopy(photo.FullPath),
             width,
             height,
-            crop is not null,
+            CropArea() is not null,
             _saveWithoutAsking,
             _outputResolver,
             _dialogs);
@@ -470,6 +591,7 @@ public partial class MainViewModel : ObservableObject
             _settings, CurrentFolder!, Photos.Select(p => p.FullPath).ToList(), _batchProcessor, _outputResolver, _dialogs);
         _dialogs.RunBatch(batch);
 
+        RefreshDone();
         _settings = batch.Settings;
         _settingsStore.Save(_settings);
 
@@ -481,10 +603,7 @@ public partial class MainViewModel : ObservableObject
             _saveWithoutAsking = false;
         }
 
-        if (batch.ResultText is { } result)
-        {
-            StatusText = result;
-        }
+        ShowPhotoLine();
     }
 
     // ---- Settings ----
@@ -500,6 +619,44 @@ public partial class MainViewModel : ObservableObject
 
         _settings = editor.ToSettings();
         _settingsStore.Save(_settings);
+        UpdatePhotoLine();
+    }
+
+    private bool CanChangeCopy() => CanSave();
+
+    /// <summary>The Change link above the photo: the maximum size, or for Best quality (which has none) the save options.</summary>
+    [RelayCommand(CanExecute = nameof(CanChangeCopy))]
+    private Task ChangeCopyAsync()
+    {
+        if (_settings.Purpose.KeepsFullSize())
+        {
+            return SaveOptionsAsync();
+        }
+
+        OpenSettings();
+        return Task.CompletedTask;
+    }
+
+    private bool HasOutputFolder() => OutputFolder is not null;
+
+    /// <summary>The Change link beside "Copies go to".</summary>
+    [RelayCommand(CanExecute = nameof(HasOutputFolder))]
+    private void ChangeOutputFolder()
+    {
+        if (_dialogs.PickFolder(OutputFolder, "Choose a folder for saved copies") is not { } folder)
+        {
+            return;
+        }
+
+        if (!_outputResolver.CanSaveTo(folder))
+        {
+            _dialogs.ShowError("Choose another folder", $"Pictures can't be saved in this folder:\n\n{folder}");
+            return;
+        }
+
+        _settings = _settings with { OutputFolderKind = OutputFolderKind.Custom, CustomOutputFolder = folder };
+        _settingsStore.Save(_settings);
+        OutputFolder = PreferredOutputFolder();
     }
 
     /// <summary>The folder saves will go to, for display; doesn't create it.</summary>

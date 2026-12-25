@@ -1,0 +1,122 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:FitToList.Desktop.Controls">
+
+    <!-- Line icons on a 24 × 24 grid, from the mockup. -->
+    <Geometry x:Key="OpenIcon">M3 7a2 2 0 0 1 2 -2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2z</Geometry>
+    <Geometry x:Key="TurnLeftIcon">M3 4v5h5 M3.6 9a8.5 8.5 0 1 1 2 8.6</Geometry>
+    <Geometry x:Key="TurnRightIcon">M21 4v5h-5 M20.4 9a8.5 8.5 0 1 0 -2 8.6</Geometry>
+    <Geometry x:Key="MirrorIcon">M12 3v18 M9 7L4 17h5z M15 7l5 10h-5z</Geometry>
+    <Geometry x:Key="UpsideDownIcon">M3 12h18 M7 9l10 -5v5z M7 15l10 5v-5z</Geometry>
+    <Geometry x:Key="StartOverIcon">M9 14L4 9l5 -5 M4 9h10a6 6 0 0 1 0 12h-3</Geometry>
+    <Geometry x:Key="SaveIcon">M5 3h11l3 3v13a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2V5a2 2 0 0 1 2 -2z M7 3v5h8V3 M7 21v-7h10v7</Geometry>
+    <Geometry x:Key="ArrowDownIcon">M6 9l6 6 6 -6</Geometry>
+    <Geometry x:Key="ResizeAllIcon">M8 3h11a2 2 0 0 1 2 2v11 M5 7h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2V9a2 2 0 0 1 2 -2z M3 18l4 -4 4 4 2 -2 4 4</Geometry>
+    <Geometry x:Key="SettingsIcon">M4 6h9 M17 6h3 M4 12h3 M11 12h9 M4 18h11 M19 18h1 M13 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M7 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0</Geometry>
+
+    <Style TargetType="controls:CommandButton">
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Text, RelativeSource={RelativeSource Self}, TargetNullValue=''}" />
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:CommandButton">
+                    <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{TemplateBinding Background}">
+                        <Border x:Name="Highlight" CornerRadius="{TemplateBinding CornerRadius}"
+                                Padding="{TemplateBinding Padding}" Background="Transparent">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Viewbox Width="20" Height="20">
+                                    <Canvas Width="24" Height="24">
+                                        <Path Data="{TemplateBinding Icon}" Stroke="{TemplateBinding Foreground}"
+                                              StrokeThickness="1.6" StrokeLineJoin="Round"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                    </Canvas>
+                                </Viewbox>
+                                <TextBlock x:Name="Label" Text="{TemplateBinding Text}" Margin="8,0,0,0"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Text" Value="{x:Null}">
+                            <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Highlight" Property="Background" Value="#14000000" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Highlight" Property="Background" Value="#24000000" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="AccentCommandButton" TargetType="controls:CommandButton"
+           BasedOn="{StaticResource {x:Type controls:CommandButton}}">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- The Fluent tool bar has no visible button for what doesn't fit, so this one has a "..." with a menu. -->
+    <Style x:Key="CommandToolBar" TargetType="ToolBar">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolBar">
+                    <DockPanel Background="{TemplateBinding Background}">
+                        <Grid DockPanel.Dock="Right">
+                            <ToggleButton x:Name="More" Content="•••" Width="40" Height="40" Padding="0" FontSize="11"
+                                          Background="Transparent" BorderThickness="0" ClickMode="Press"
+                                          ToolTip="More" AutomationProperties.Name="More"
+                                          IsChecked="{Binding IsOverflowOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <Popup AllowsTransparency="True" Placement="Bottom" StaysOpen="False" Focusable="False"
+                                   PlacementTarget="{Binding ElementName=More}"
+                                   IsOpen="{Binding IsOverflowOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <Border Background="White" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="8"
+                                        Padding="4" Margin="0,2,0,0">
+                                    <ToolBarOverflowPanel x:Name="PART_ToolBarOverflowPanel" WrapWidth="150"
+                                                          FocusVisualStyle="{x:Null}" Focusable="True"
+                                                          KeyboardNavigation.TabNavigation="Cycle"
+                                                          KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ToolBarPanel x:Name="PART_ToolBarPanel" IsItemsHost="True" />
+                    </DockPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="HasOverflowItems" Value="False">
+                            <Setter TargetName="More" Property="Visibility" Value="Hidden" />
+                        </Trigger>
+                        <!-- Otherwise pressing the button to close the menu would close it and open it again. -->
+                        <Trigger Property="IsOverflowOpen" Value="True">
+                            <Setter TargetName="More" Property="IsHitTestVisible" Value="False" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ToolbarSeparator" TargetType="Border">
+        <Setter Property="Width" Value="1" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Margin" Value="6,0" />
+        <Setter Property="Background" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Style.Triggers>
+            <Trigger Property="ToolBar.IsOverflowItem" Value="True">
+                <Setter Property="Background" Value="Transparent" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+</ResourceDictionary>

@@ -7,6 +7,8 @@ namespace FitToList.Core.Imaging;
 public sealed record PhotoEdits(
     bool IsMirrored, bool IsFlipped, int TurnDegrees, double StraightenDegrees, RelativeRect? Crop)
 {
+    public static PhotoEdits None { get; } = new(false, false, 0, 0, null);
+
     /// <summary>
     /// The order here must match the preview's TransformGroup in ImageEditorView.xaml
     /// (flips first, then rotation) so the saved photo looks exactly like the preview.

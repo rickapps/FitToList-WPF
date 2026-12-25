@@ -21,6 +21,12 @@ public interface IDialogService
     /// <summary>Opens a folder in File Explorer.</summary>
     void ShowFolder(string folder);
 
+    /// <summary>Opens a picture in the user's usual photo viewer.</summary>
+    void OpenPicture(string path);
+
+    /// <summary>Opens a file's folder in File Explorer, with the file selected.</summary>
+    void ShowInFolder(string path);
+
     bool Confirm(string title, string message);
 
     void ShowInfo(string title, string message);

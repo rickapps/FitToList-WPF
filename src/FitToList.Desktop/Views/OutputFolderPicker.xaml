@@ -20,7 +20,7 @@
                   AutomationProperties.Name="Save in" />
         <DockPanel Margin="0,6,0,0"
                    Visibility="{Binding IsChoosingFolder, Converter={StaticResource BoolToVisibility}}">
-            <Button DockPanel.Dock="Right" Content="Browse…" Margin="6,0,0,0" MinWidth="80" Padding="10,3"
+            <Button DockPanel.Dock="Right" Content="Browse…" Margin="6,0,0,0" MinWidth="80"
                     Command="{Binding BrowseCommand}" />
             <TextBox Text="{Binding ChosenFolder, UpdateSourceTrigger=PropertyChanged}"
                      VerticalContentAlignment="Center"

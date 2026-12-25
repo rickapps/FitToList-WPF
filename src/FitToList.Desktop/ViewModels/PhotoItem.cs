@@ -1,9 +1,18 @@
+using System.IO;
+using CommunityToolkit.Mvvm.ComponentModel;
+
 namespace FitToList.Desktop.ViewModels;
 
-/// <summary>One photo in the file list.</summary>
-public sealed record PhotoItem(string FullPath)
+/// <summary>One photo in the photo list.</summary>
+public sealed partial class PhotoItem(string fullPath) : ObservableObject
 {
-    public string Name => System.IO.Path.GetFileName(FullPath);
+    public string FullPath { get; } = fullPath;
 
-    // TODO: IsProcessed (observable) to show the legacy app's "already reduced" status icons.
+    public string Name => Path.GetFileName(FullPath);
+
+    /// <summary>A copy has been saved and is still there.</summary>
+    [ObservableProperty]
+    private bool _isDone;
+
+    public override string ToString() => Name;
 }

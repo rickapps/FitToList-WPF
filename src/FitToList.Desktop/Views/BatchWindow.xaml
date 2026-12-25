@@ -33,9 +33,8 @@
         <Style x:Key="Section" TargetType="StackPanel">
             <Setter Property="Margin" Value="0,0,0,16" />
         </Style>
-        <Style TargetType="Button">
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="MinWidth" Value="80" />
-            <Setter Property="Padding" Value="10,3" />
         </Style>
     </Window.Resources>
 

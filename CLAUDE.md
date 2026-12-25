@@ -110,6 +110,20 @@ Saving it again suggests its earlier copy's name and replaces it without asking,
 another name keeps both. Batch copies have null edits, and don't take over from a hand-made copy that still exists.
 A damaged file is set aside as `saved-copies-damaged.json`; failing to write the record never stops a save.
 
+Main window redesign, first part (2026-12-25): Fluent theme (`ThemeMode="Light"` in App.xaml; window-level implicit
+styles need `BasedOn="{StaticResource {x:Type Button}}"` or they lose it), the toolbar (`Controls/CommandButton`,
+icons and styles in `Resources/Toolbar.xaml`; what doesn't fit goes in a "•••" menu) and the photo list with its icons
+and counts (`PhotoItem.IsDone`, set in the background by `MainViewModel.RefreshDone`). Start over also clears the crop.
+Straighten… and Help aren't on the toolbar until they exist.
+
+Second part (2026-12-25): the line above the photo (`PhotoLineView`, `PhotoLineViewModel`; the wording is in Core,
+`CopyDescription`), the bottom bar and the new crop frame (`CropOverlay`, with its size on it). The status bar is gone.
+`IImageProcessor.EstimateAsync` makes the copy in memory with the same code as a save (`Render`), so the sizes agree;
+it runs 300 ms after the last edit, one at a time. A saved photo shows its copy until its edits change. The line has a
+fixed height: if it grew for a warning while the crop was dragged, the photo would move under the mouse. Badge: quick
+up to 1 MB, slow from 3 MB, nothing between. eBay's minimum was still 500 px on the longest side on 2026-12-25 (it
+suggests 800-1600). `MainViewModel.EmptyText` stands in for the first-start and empty-folder screens.
+
 Ran the app against `SampleImages` (2026-12-05): opening by command line, the file list, previews of
 every sample format (including all eight EXIF orientations and 400 dpi scans), the corrupt-file
 message and next/prev all work. Later the same day, driven through UI Automation, rotate left/right, mirror,
@@ -159,12 +173,22 @@ every message". The mockup is the reference for layout and wording; these notes 
 - **Open question:** with Change links for the folder and the size, Settings may end up almost empty. Decide
   what stays there (or whether to drop it) once the redesign is in.
 
+- **Open question (come back to this):** whether the default maximum size of 800 × 600 (`AppSettings.MaxWidth`,
+  `MaxHeight`) is too small. eBay requires 500 px on the longest side and suggests 800-1600 (checked 2026-12-25), so
+  the default is at the low end. Weigh a larger one against file size and the "Quick to upload" limit (1 MB).
+- **Open question (come back to this):** when to clear entries from `saved-copies.json`; today nothing is ever removed.
+  The owner's typical user is preparing items to sell online: they copy photos from the camera to the same folder
+  each time, process and upload them, then delete the originals so the folder is ready for next time. They don't
+  revisit originals. So most entries are dead soon after, and camera file names may come round again in the same
+  folder (safe today: an entry is ignored if the file's size or date differs). Weigh clearing entries whose
+  original has been deleted, but not when the whole folder or drive is merely missing.
+
 ## Next steps (in order)
 
 1. ~~Record of saved copies~~: done 2026-12-25 (see Status). The Done icons, counts and View copy / Show in folder
    that use it come with step 2.
 2. **Main window redesign** from the mockup (see above). Build and review it in steps: toolbar and photo list
-   first, then the line above the photo and the bottom bar, then the first-start and empty-folder screens, then
+   first, then the line above the photo and the bottom bar (both built 2026-12-25), then the first-start and empty-folder screens, then
    the tip bar and window-size behaviour.
 3. **Straighten in the main window** (replaces the planned fine-rotate dialog): a slider under the photo; the
    crop frame stays still while the photo turns under it, around the frame's centre; grid inside the frame; the

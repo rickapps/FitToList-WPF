@@ -38,15 +38,31 @@ public sealed class DialogService : IDialogService
 
     public void RunBatch(BatchViewModel batch) => ShowModal(new BatchWindow(batch));
 
-    public void ShowFolder(string folder)
+    public void ShowFolder(string folder) => Start(new ProcessStartInfo(folder) { UseShellExecute = true }, folder);
+
+    public void OpenPicture(string path) => Start(new ProcessStartInfo(path) { UseShellExecute = true }, path);
+
+    public void ShowInFolder(string path)
+    {
+        // Explorer would open some other folder without saying why.
+        if (!File.Exists(path))
+        {
+            ShowError("Could not find the picture", $"{path}\n\nIt may have been moved, renamed or deleted.");
+            return;
+        }
+
+        Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\""), path);
+    }
+
+    private void Start(ProcessStartInfo start, string path)
     {
         try
         {
-            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
+            Process.Start(start)?.Dispose();
         }
         catch (Win32Exception ex)
         {
-            ShowError("Could not open the folder", $"{folder}\n\n{ex.Message}");
+            ShowError("Could not open it", $"{path}\n\n{ex.Message}");
         }
     }
 

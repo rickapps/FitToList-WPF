@@ -1,8 +1,15 @@
 <Application x:Class="FitToList.Desktop.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ThemeMode="Light">
     <!-- No StartupUri: the main window is created in App.xaml.cs via dependency injection. -->
     <Application.Resources>
-        <!-- TODO: light/dark theme resource dictionaries (or WPF's Fluent ThemeMode). -->
+        <!-- ThemeMode gives the Windows 11 (Fluent) look. TODO: "System" once the app's own colours have dark versions. -->
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/FitToList;component/Resources/Common.xaml" />
+                <ResourceDictionary Source="/FitToList;component/Resources/Toolbar.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

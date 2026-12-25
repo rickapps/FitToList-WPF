@@ -9,7 +9,12 @@
              d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
              d:DesignWidth="800" d:DesignHeight="600">
 
-    <Grid Background="{DynamicResource {x:Static SystemColors.AppWorkspaceBrushKey}}">
+    <Grid>
+        <Border Background="#E6E6E6" CornerRadius="8" />
+        <TextBlock Text="{Binding EmptyText}" FontSize="16" Margin="24" TextWrapping="Wrap"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+
         <!-- Fit-to-window view. TODO: zoom / 100% ("true size") mode inside a ScrollViewer.
              This inner grid sizes itself to the displayed (rotated/flipped) picture, so the crop overlay
              lies exactly over it and its coordinates are those of the picture as shown. -->
@@ -28,7 +33,7 @@
             </Image>
 
             <!-- Crop rectangle: drag to draw, resize or move; double-click = save. -->
-            <controls:CropOverlay Selection="{Binding CropSelection}"
+            <controls:CropOverlay Selection="{Binding CropSelection}" Label="{Binding CropLabel}"
                                   DoubleClickCommand="{Binding SaveCommand}" />
         </Grid>
 

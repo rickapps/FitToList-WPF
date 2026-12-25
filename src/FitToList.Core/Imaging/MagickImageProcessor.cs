@@ -8,6 +8,27 @@ public sealed class MagickImageProcessor : IImageProcessor
     public Task<ProcessResult> ProcessAsync(ProcessRequest request, CancellationToken cancellationToken = default) =>
         Task.Run(() => Process(request, cancellationToken), cancellationToken);
 
+    public Task<CopyEstimate> EstimateAsync(ProcessRequest request, CancellationToken cancellationToken = default) =>
+        Task.Run(() => Estimate(request, cancellationToken), cancellationToken);
+
+    public Task<(int Width, int Height)> ReadSizeAsync(string path) =>
+        Task.Run(() => SizeAsShown(new MagickImageInfo(path)));
+
+    private static CopyEstimate Estimate(ProcessRequest request, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var copy = Render(request, cancellationToken);
+        return new CopyEstimate(
+            copy.Width,
+            copy.Height,
+            copy.Bytes?.Length ?? new FileInfo(request.SourcePath).Length,
+            CopiedUnchanged: copy.Bytes is null,
+            LosesAnimation: copy.Bytes is not null && IsAnimation(request.SourcePath));
+    }
+
+    private static bool IsAnimation(string path) =>
+        FormatOf(path) is ".gif" or ".webp" && MagickImageInfo.ReadCollection(path).Skip(1).Any();
+
     private static ProcessResult Process(ProcessRequest request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -23,9 +44,32 @@ public sealed class MagickImageProcessor : IImageProcessor
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(request.DestinationPath))!);
 
-        if (request.Operations.Count == 0 && TryCopyUnchanged(request) is { } copied)
+        var copy = Render(request, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        WriteSafely(request.DestinationPath, path =>
         {
-            return copied;
+            if (copy.Bytes is not null)
+            {
+                File.WriteAllBytes(path, copy.Bytes);
+                return;
+            }
+
+            File.Copy(request.SourcePath, path);
+            File.SetAttributes(path, FileAttributes.Normal); // originals from a CD are read-only
+        });
+
+        return new ProcessResult(copy.Width, copy.Height, CopiedUnchanged: copy.Bytes is null);
+    }
+
+    /// <param name="Bytes">The new file, or null if the original should be copied as it is.</param>
+    private readonly record struct RenderedCopy(int Width, int Height, byte[]? Bytes);
+
+    /// <summary>Makes the copy in memory. Shared by saving and estimating, so that they always agree.</summary>
+    private static RenderedCopy Render(ProcessRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Operations.Count == 0 && TryKeepSize(request) is { } kept)
+        {
+            return kept;
         }
 
         using var image = new MagickImage(request.SourcePath);
@@ -55,10 +99,7 @@ public sealed class MagickImageProcessor : IImageProcessor
         cancellationToken.ThrowIfCancellationRequested();
         var format = MagickFormatInfo.Create(request.DestinationPath)?.Format
             ?? throw new NotSupportedException($"Can't save as {Path.GetExtension(request.DestinationPath)}");
-        var bytes = image.ToByteArray(format);
-        WriteSafely(request.DestinationPath, path => File.WriteAllBytes(path, bytes));
-
-        return new ProcessResult((int)image.Width, (int)image.Height, CopiedUnchanged: false);
+        return new RenderedCopy((int)image.Width, (int)image.Height, image.ToByteArray(format));
     }
 
     private static void Apply(MagickImage image, ImageOperation operation)
@@ -105,7 +146,7 @@ public sealed class MagickImageProcessor : IImageProcessor
     /// If the photo is already small enough, copy the original bytes instead of re-encoding it,
     /// which would lose quality for no benefit. Only the header is read, so this is fast.
     /// </summary>
-    private static ProcessResult? TryCopyUnchanged(ProcessRequest request)
+    private static RenderedCopy? TryKeepSize(ProcessRequest request)
     {
         // Only a same-format copy is "unchanged"; e.g. .heic → .jpg must be converted.
         var format = FormatOf(request.SourcePath);
@@ -128,43 +169,30 @@ public sealed class MagickImageProcessor : IImageProcessor
             }
         }
 
-        // Report the size as shown: photos tagged as turned a quarter are stored with the sides swapped.
-        if (info.Orientation is Orientation.LeftTop or Orientation.RightTop
-            or Orientation.RightBottom or Orientation.LeftBottom)
-        {
-            (width, height) = (height, width);
-        }
-
-        if (request.RecompressIfSmaller && format == ".jpg" && TryRecompress(request))
-        {
-            return new ProcessResult(width, height, CopiedUnchanged: false);
-        }
-
-        WriteSafely(request.DestinationPath, path =>
-        {
-            File.Copy(request.SourcePath, path);
-            File.SetAttributes(path, FileAttributes.Normal); // originals from a CD are read-only
-        });
-        return new ProcessResult(width, height, CopiedUnchanged: true);
+        (width, height) = SizeAsShown(info);
+        return new RenderedCopy(
+            width, height, request.RecompressIfSmaller && format == ".jpg" ? TryRecompress(request) : null);
     }
+
+    /// <summary>Photos tagged as turned a quarter are stored with the sides swapped.</summary>
+    private static (int Width, int Height) SizeAsShown(MagickImageInfo info) =>
+        info.Orientation is Orientation.LeftTop or Orientation.RightTop
+            or Orientation.RightBottom or Orientation.LeftBottom
+                ? ((int)info.Height, (int)info.Width)
+                : ((int)info.Width, (int)info.Height);
 
     /// <summary>Re-saving a JPEG always loses a little detail, so it must save at least this much of the file size.</summary>
     private const double WorthwhileSaving = 0.10;
 
-    private static bool TryRecompress(ProcessRequest request)
+    /// <returns>The smaller file, or null if it isn't worth it.</returns>
+    private static byte[]? TryRecompress(ProcessRequest request)
     {
         using var image = new MagickImage(request.SourcePath);
         image.AutoOrient();
         image.Quality = (uint)Math.Clamp(request.Quality, 1, 100);
         var bytes = image.ToByteArray(MagickFormat.Jpeg);
 
-        if (bytes.Length > new FileInfo(request.SourcePath).Length * (1 - WorthwhileSaving))
-        {
-            return false;
-        }
-
-        WriteSafely(request.DestinationPath, path => File.WriteAllBytes(path, bytes));
-        return true;
+        return bytes.Length > new FileInfo(request.SourcePath).Length * (1 - WorthwhileSaving) ? null : bytes;
     }
 
     /// <summary>

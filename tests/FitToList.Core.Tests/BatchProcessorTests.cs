@@ -216,5 +216,10 @@ public sealed class BatchProcessorTests : IDisposable
             Calls++;
             return Task.FromException<ProcessResult>(error);
         }
+
+        public Task<CopyEstimate> EstimateAsync(ProcessRequest request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<(int Width, int Height)> ReadSizeAsync(string path) => throw new NotSupportedException();
     }
 }
