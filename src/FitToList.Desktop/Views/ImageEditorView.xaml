@@ -19,7 +19,7 @@
                    StretchDirection="DownOnly"
                    RenderOptions.BitmapScalingMode="HighQuality">
                 <Image.LayoutTransform>
-                    <!-- Order matters: must match MainViewModel.BuildOperations (flips, then rotation). -->
+                    <!-- Order matters: must match PhotoEdits.ToOperations (flips, then rotation). -->
                     <TransformGroup>
                         <ScaleTransform ScaleX="{Binding PreviewScaleX}" ScaleY="{Binding PreviewScaleY}" />
                         <RotateTransform Angle="{Binding RotationDegrees}" />

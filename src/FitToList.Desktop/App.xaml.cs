@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Threading;
 using FitToList.Core.Batch;
 using FitToList.Core.Files;
+using FitToList.Core.History;
 using FitToList.Core.Imaging;
 using FitToList.Core.Settings;
 using FitToList.Desktop.Services;
@@ -46,6 +47,7 @@ public partial class App : Application
 
         // Core
         services.AddSingleton(_ => new SettingsStore());
+        services.AddSingleton(_ => new SavedCopiesStore());
         services.AddSingleton(_ => new OutputFolderResolver());
         services.AddSingleton<IImageProcessor, MagickImageProcessor>();
         services.AddSingleton<BatchProcessor>();

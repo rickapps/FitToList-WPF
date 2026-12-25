@@ -1,5 +1,6 @@
 using FitToList.Core.Batch;
 using FitToList.Core.Files;
+using FitToList.Core.History;
 using FitToList.Core.Imaging;
 using FitToList.Core.Settings;
 using ImageMagick;
@@ -11,11 +12,13 @@ public sealed class BatchProcessorTests : IDisposable
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"fittolist-{Guid.NewGuid():N}");
     private readonly string _source;
     private readonly string _output;
+    private readonly SavedCopiesStore _copies;
 
     public BatchProcessorTests()
     {
         _source = Directory.CreateDirectory(Path.Combine(_folder, "source")).FullName;
         _output = Directory.CreateDirectory(Path.Combine(_folder, "out")).FullName;
+        _copies = new SavedCopiesStore(Path.Combine(_folder, "saved-copies.json"));
     }
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
@@ -85,6 +88,37 @@ public sealed class BatchProcessorTests : IDisposable
     }
 
     [Fact]
+    public async Task SavedPictures_AreRecorded_ButNotFailedOnes()
+    {
+        var bad = Path.Combine(_source, "bad.jpg");
+        File.WriteAllText(bad, "not a picture");
+        var good = WritePhoto("a.jpg");
+
+        await RunAsync([bad, good]);
+
+        var reopened = new SavedCopiesStore(_copies.FilePath);
+        Assert.Null(reopened.Find(bad));
+        Assert.Equal(Path.Combine(_output, "a.jpg"), reopened.Find(good)!.CopyPath);
+        Assert.Null(reopened.Find(good)!.Edits);
+    }
+
+    [Theory]
+    [InlineData(ExistingPicture.KeepBoth, true)]
+    [InlineData(ExistingPicture.Replace, false)]
+    public async Task CopyMadeByHand_StaysOnRecordUnlessReplaced(ExistingPicture existing, bool staysOnRecord)
+    {
+        var photo = WritePhoto("a.jpg");
+        var byHand = WriteExisting("a.jpg");
+        var edits = new PhotoEdits(true, false, 0, 0, null);
+        _copies.Add(photo, FileStamp.Of(photo), byHand, edits);
+
+        await RunAsync([photo], existing);
+
+        Assert.Equal(byHand, _copies.Find(photo)!.CopyPath);
+        Assert.Equal(staysOnRecord ? edits : null, _copies.Find(photo)!.Edits);
+    }
+
+    [Fact]
     public async Task DamagedPhoto_IsListedAndTheRestAreSaved()
     {
         var bad = Path.Combine(_source, "bad.jpg");
@@ -120,7 +154,7 @@ public sealed class BatchProcessorTests : IDisposable
     public async Task FolderLostPartway_StopsAtOnce()
     {
         var processor = new FailingProcessor(new DirectoryNotFoundException());
-        var batch = new BatchProcessor(processor, new OutputFolderResolver(canWrite: _ => false));
+        var batch = new BatchProcessor(processor, new OutputFolderResolver(canWrite: _ => false), _copies);
 
         var result = await batch.RunAsync(["a.jpg", "b.jpg"], _output, 60, 60, PicturePurpose.Web);
 
@@ -133,7 +167,7 @@ public sealed class BatchProcessorTests : IDisposable
     public async Task DiskFull_StopsAtOnce()
     {
         var processor = new FailingProcessor(new IOException("full", unchecked((int)0x80070070)));
-        var batch = new BatchProcessor(processor, new OutputFolderResolver(canWrite: _ => true));
+        var batch = new BatchProcessor(processor, new OutputFolderResolver(canWrite: _ => true), _copies);
 
         var result = await batch.RunAsync(["a.jpg", "b.jpg"], _output, 60, 60, PicturePurpose.Web);
 
@@ -147,7 +181,7 @@ public sealed class BatchProcessorTests : IDisposable
         string? output = null,
         IProgress<BatchProgress>? progress = null,
         CancellationToken stop = default) =>
-        new BatchProcessor(new MagickImageProcessor(), new OutputFolderResolver())
+        new BatchProcessor(new MagickImageProcessor(), new OutputFolderResolver(), _copies)
             .RunAsync(files, output ?? _output, 60, 60, PicturePurpose.Web, existing, progress, stop);
 
     private IEnumerable<string?> OutputNames() => PhotoFolder.EnumerateImages(_output).Select(Path.GetFileName);

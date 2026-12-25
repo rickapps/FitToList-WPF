@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FitToList.Core.Batch;
 using FitToList.Core.Files;
+using FitToList.Core.History;
 using FitToList.Core.Imaging;
 using FitToList.Core.Settings;
 using FitToList.Desktop.Services;
@@ -18,6 +19,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IImageProcessor _processor;
     private readonly OutputFolderResolver _outputResolver;
     private readonly BatchProcessor _batchProcessor;
+    private readonly SavedCopiesStore _copies;
     private readonly IDialogService _dialogs;
     private AppSettings _settings;
 
@@ -26,12 +28,14 @@ public partial class MainViewModel : ObservableObject
         IImageProcessor processor,
         OutputFolderResolver outputResolver,
         BatchProcessor batchProcessor,
+        SavedCopiesStore copies,
         IDialogService dialogs)
     {
         _settingsStore = settingsStore;
         _processor = processor;
         _outputResolver = outputResolver;
         _batchProcessor = batchProcessor;
+        _copies = copies;
         _dialogs = dialogs;
         _settings = settingsStore.Load();
     }
@@ -78,7 +82,8 @@ public partial class MainViewModel : ObservableObject
     /// <summary>
     /// The crop rectangle as fractions (0–1) of the picture as shown, i.e. after the pending flips and
     /// rotation; Rect.Empty for none. Unlike the other edits it is kept when moving to the next photo,
-    /// so a run of similar photos can be cropped alike (as in the original app).
+    /// so a run of similar photos can be cropped alike (as in the original app). A photo saved before
+    /// shows its own crop instead.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CropSizeText))]
@@ -208,7 +213,7 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnCurrentPhotoChanged(PhotoItem? value)
     {
-        ResetEdits();
+        ShowEditsFor(value);
         PreviewImage = null;
         if (value is null)
         {
@@ -235,6 +240,38 @@ public partial class MainViewModel : ObservableObject
     }
 
     private bool _showingLoadError;
+
+    /// <summary>The crop to use for photos that don't have their own.</summary>
+    private Rect _carriedCrop = Rect.Empty;
+
+    /// <summary>The crop the current photo was saved with (Rect.Empty for none), or null if it wasn't saved by hand.</summary>
+    private Rect? _restoredCrop;
+
+    /// <summary>Brings back the edits a photo was last saved with; otherwise starts afresh, keeping the crop.</summary>
+    private void ShowEditsFor(PhotoItem? photo)
+    {
+        // Just looking at a photo saved before shouldn't change the crop used for the others.
+        if (CropSelection != _restoredCrop)
+        {
+            _carriedCrop = CropSelection;
+        }
+
+        var edits = photo is null ? null : _copies.Find(photo.FullPath)?.Edits;
+        if (edits is null)
+        {
+            ResetEdits();
+            _restoredCrop = null;
+            CropSelection = _carriedCrop;
+            return;
+        }
+
+        IsMirrored = edits.IsMirrored;
+        IsFlipped = edits.IsFlipped;
+        RotationDegrees = edits.TurnDegrees + edits.StraightenDegrees;
+        var crop = edits.Crop is { } c ? new Rect(c.X, c.Y, c.Width, c.Height) : Rect.Empty;
+        _restoredCrop = crop;
+        CropSelection = crop;
+    }
 
     private string FolderSummary() => Photos.Count == 0
         ? $"No supported photos in {CurrentFolder}"
@@ -276,37 +313,9 @@ public partial class MainViewModel : ObservableObject
         IsFlipped = false;
     }
 
-    /// <summary>
-    /// The order here must match the preview's TransformGroup in ImageEditorView.xaml
-    /// (flips first, then rotation) so the saved photo looks exactly like the preview.
-    /// The crop comes last because the crop rectangle is drawn over that transformed preview.
-    /// </summary>
-    private List<ImageOperation> BuildOperations()
-    {
-        var operations = new List<ImageOperation>();
-        if (IsMirrored)
-        {
-            operations.Add(new FlipHorizontalOperation());
-        }
-
-        if (IsFlipped)
-        {
-            operations.Add(new FlipVerticalOperation());
-        }
-
-        if (RotationDegrees != 0)
-        {
-            operations.Add(new RotateOperation(RotationDegrees));
-        }
-
-        // Last: the rectangle was drawn on the picture as shown, after the flips and rotation.
-        if (CropArea() is { } crop)
-        {
-            operations.Add(new RelativeCropOperation(crop));
-        }
-
-        return operations;
-    }
+    /// <summary>The pending edits. <see cref="PhotoEdits.ToOperations"/> puts them in the preview's order.</summary>
+    private PhotoEdits CurrentEdits() =>
+        new(IsMirrored, IsFlipped, (int)RotationDegrees, StraightenDegrees: 0, CropArea());
 
     // ---- Saving ----
 
@@ -328,26 +337,30 @@ public partial class MainViewModel : ObservableObject
     private async Task SaveCurrentAsync(bool ask)
     {
         var photo = CurrentPhoto!;
-        if ((ask ? AskHowToSave(photo) : NextFreePath(photo)) is not { } destination)
+        if ((ask ? AskHowToSave(photo) : PathWithoutAsking(photo)) is not { } destination)
         {
             return;
         }
 
+        var edits = CurrentEdits();
         bool fullSize = _settings.Purpose.KeepsFullSize();
         var request = new ProcessRequest(
             photo.FullPath,
             destination,
-            BuildOperations(),
+            edits.ToOperations(),
             fullSize ? null : _settings.MaxWidth,
             fullSize ? null : _settings.MaxHeight,
             _settings.Purpose.JpegQuality(),
             _settings.Purpose.AllowsRecompression());
 
         string saved;
+        var originalStamp = FileStamp.Of(photo.FullPath);
         IsBusy = true;
         try
         {
             var result = await _processor.ProcessAsync(request);
+            _copies.Add(photo.FullPath, originalStamp, destination, edits);
+            _copies.Save();
             var name = Path.GetFileName(destination);
             saved = $"Saved {name} ({result.Width} × {result.Height}) to {Path.GetDirectoryName(destination)}";
             StatusText = saved;
@@ -389,7 +402,15 @@ public partial class MainViewModel : ObservableObject
         }
 
         var dialog = new SaveViewModel(
-            _settings, photo.FullPath, width, height, crop is not null, _saveWithoutAsking, _outputResolver, _dialogs);
+            _settings,
+            photo.FullPath,
+            _copies.FindReplaceableCopy(photo.FullPath),
+            width,
+            height,
+            crop is not null,
+            _saveWithoutAsking,
+            _outputResolver,
+            _dialogs);
         if (!_dialogs.EditSave(dialog))
         {
             return null;
@@ -402,11 +423,17 @@ public partial class MainViewModel : ObservableObject
         return dialog.DestinationPath;
     }
 
-    /// <summary>Where to save without asking: the photo's own name, numbered if it is taken.</summary>
-    private string NextFreePath(PhotoItem photo)
+    /// <summary>
+    /// Where to save without asking: over the photo's earlier copy if it is in the same folder,
+    /// otherwise the photo's own name, numbered if it is taken.
+    /// </summary>
+    private string PathWithoutAsking(PhotoItem photo)
     {
         var folder = _outputResolver.Preferred(_settings, Path.GetDirectoryName(photo.FullPath)!);
-        return Path.Combine(folder, OutputFileNames.FirstFree(folder, PhotoFolder.OutputFileName(photo.FullPath)));
+        return _copies.FindReplaceableCopy(photo.FullPath) is { } earlier
+            && OutputFileNames.IsSameFolder(Path.GetDirectoryName(earlier)!, folder)
+                ? earlier
+                : Path.Combine(folder, OutputFileNames.FirstFree(folder, PhotoFolder.OutputFileName(photo.FullPath)));
     }
 
     /// <summary>

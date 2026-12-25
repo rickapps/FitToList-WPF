@@ -11,6 +11,11 @@ sources (CropperDoc/CropperView, RotateDlg, BulkProcess etc.) for exact behaviou
 The clone is owned by another Windows account, so git commands there need
 `git -c safe.directory=E:/Projects/cropper ...`. Treat it as read-only.
 
+A working build of the original (registered copy, v2.0, built 2008-04-13) is at
+`E:\OLD-Precision\Projects\Cropper\Release\Cropper.exe`, with `Cropper.pdb`, FreeImage DLLs and the
+help files `Cropper.chm` / `FitToList.chm`. Run it to see exact behaviour (e.g. fine rotate) and to compare
+output with ours on the same photo. Treat that folder as read-only too, and send its output to a scratch folder.
+
 `hlp/` also holds screenshots of the original running (added 2026-12-08), useful for layout and wording:
 - `Screenshot 2026-12-08 170237.png`: main window at start (tree of Photos To Size / Find Originals /
   Find Processed, welcome page with the three steps).
@@ -46,10 +51,11 @@ The clone is owned by another Windows account, so git commands there need
 - Keep logic in Core and keep view models free of UI calls (use `IDialogService`).
 - Originals are never modified; output goes to the folder from `OutputFolderResolver`. Copies are named by
   `OutputFileNames`: nothing in the originals' folder is ever replaced (dialog, save without asking and batch
-  all pick a numbered name), and `MagickImageProcessor` refuses to write over its own source.
-- The preview `TransformGroup` in `ImageEditorView.xaml` and `MainViewModel.BuildOperations` must apply
+  all pick a numbered name), except a photo's own earlier copy (`SavedCopiesStore.FindReplaceableCopy`: written by
+  us, unchanged since, never itself used as an original). `MagickImageProcessor` refuses to write over its own source.
+- The preview `TransformGroup` in `ImageEditorView.xaml` and `PhotoEdits.ToOperations` (Core) must apply
   edits in the same order (flips, then rotation) so the saved photo matches the preview.
-- The crop is drawn on the picture as shown (after flips and rotation), so `BuildOperations` adds it last,
+- The crop is drawn on the picture as shown (after flips and rotation), so `ToOperations` adds it last,
   as a `RelativeCropOperation` (fractions 0–1; the processor converts to pixels of the real image).
   It is kept between photos (stored as fractions, so it covers the same area on same-sized photos).
 - Resize limits are orientation-agnostic (`ResizeCalculator.FitWithin`): 800×600 allows 600×800.
@@ -96,6 +102,14 @@ folder is tried out on Start, before any work, and there is no silent fallback t
 early if the folder stops working or the disk is full (`BatchEnd`). "Save in" is shared with the save dialog
 (`OutputFolderPicker`, `OutputFolderViewModel`). Files are written under a temporary name, then renamed.
 
+Record of saved copies (`Core/History`, 2026-12-25): `saved-copies.json` next to `settings.json`, one entry per original
+(its latest copy, the edits, and the size and date of both files). `SavedCopiesStore.Find` returns nothing if the
+original has changed since; `SavedCopy.HasCopy` is false if the copy was deleted or moved (To do again, edits kept).
+Reopening a photo saved by hand brings back its edits and crop, without changing the crop carried to other photos.
+Saving it again suggests its earlier copy's name and replaces it without asking, if saving to the same folder;
+another name keeps both. Batch copies have null edits, and don't take over from a hand-made copy that still exists.
+A damaged file is set aside as `saved-copies-damaged.json`; failing to write the record never stops a save.
+
 Ran the app against `SampleImages` (2026-12-05): opening by command line, the file list, previews of
 every sample format (including all eight EXIF orientations and 400 dpi scans), the corrupt-file
 message and next/prev all work. Later the same day, driven through UI Automation, rotate left/right, mirror,
@@ -106,10 +120,57 @@ Known rough edges found in that run (not fixed yet):
 - Saving an animated GIF with edits keeps only the first frame (no edits = copied unchanged, still animated).
 - Copied-unchanged JPEGs keep their EXIF orientation tag (correct, but some sites ignore the tag).
 
+## Main window redesign (agreed 2026-12-14)
+
+Mockup (Claude design canvas, private to the owner): https://claude.ai/artifact/Tpx8M5yHSPTSctFhC3W3cm
+Three screens: "Main window: editing a photo", "Main window: first start", and "The line above the photo:
+every message". The mockup is the reference for layout and wording; these notes record the decisions behind it.
+
+- **Look:** Windows 11 (Fluent). Use .NET 10 WPF's built-in Fluent theme (`ThemeMode`) rather than hand-made
+  styles. Plain words for users who aren't technical: Open photos, Turn left/right, Straighten…, Mirror,
+  Upside down, Start over, **Save copy** (accent split button; its arrow = today's "Save options…"), Resize all…;
+  Settings and Help on the right. Previous/Next move to the bottom bar.
+- **Photo list:** one short row per photo, status icon + file name only (no thumbnails, sizes, filters or key;
+  users work top to bottom). Icons, each with a tooltip: To do = hollow grey circle; Showing now = accent circle
+  with ▶ on a raised, bold row; Done = green circle with ✓. Header: folder name, "462 photos · 12 copies saved".
+  "Drop photos or a folder here" box below the list.
+- **Tip bar** above the photo ("Drag across the photo to keep just part of it…"), shown until "Got it" is
+  clicked (remembered in settings).
+- **Line above the photo:** "IMG_2041.jpg / Original: 4032 × 3024 · 3.1 MB → Your copy: 800 × 600 · about 110 KB"
+  plus a second line saying why, with a **Change** link (max size; for Best quality it opens the save options
+  instead). Every version is on the third mockup screen: made smaller, already fits (never enlarged), Best
+  quality, unedited JPEG copied exactly, HEIC saved as JPEG, animated GIF loses frames (warning), very small crop
+  (warning below 500 px on the longest side; check eBay's current minimum first), Done photo (View copy, Show in
+  folder), "working out size…", and can't be opened. The file size is estimated by encoding in the background
+  after each edit (debounced, cancellable; test the estimate against real saves). Badge: "Quick to upload", or
+  "Large file: may be slow to upload" for big Best-quality copies.
+- **Crop frame look:** outside dimmed, rule-of-thirds grid, corner and edge handles, "Keeping 2117 × 1588 px"
+  label on the photo.
+- **Bottom bar:** "Copies go to Pictures › FitToList Photos" + Change; Previous, "Photo 4 of 462", Next;
+  Fit / Actual size.
+- **First-start screen** only when no folder is open: the first run, or when the last folder can't be found
+  (then say why: "Couldn't find Camera Roll. It may be on a drive that isn't plugged in."). An empty folder shows
+  a message in the photo area instead ("There are no photos in …", the supported types, Open photos…), and so
+  does a folder where every photo is done ("All done…", Open another folder…).
+- **Window size:** design for 1280 × 720 effective pixels (a 1080p laptop at 150%). Raise the minimum from
+  640 × 400 to about 960 × 600. When narrow, the toolbar drops words from the less-used buttons (tooltips
+  instead) and then uses its overflow menu; the photo list can shrink to about 220 px. Open maximised on screens
+  up to 1366 px wide.
+- **Open question:** with Change links for the folder and the size, Settings may end up almost empty. Decide
+  what stays there (or whether to drop it) once the redesign is in.
+
 ## Next steps (in order)
 
-1. Fine-rotate dialog (slider, live preview, grid overlay; optional auto-crop of white corners).
-2. File list: thumbnails and processed/unprocessed status icons; show estimated download size per photo.
-3. Zoom / 100% view; HEIC preview fallback via Magick.NET; option to convert output to JPEG.
-4. Theme (light/dark), app icon, toolbar icons, help (Markdown on GitHub).
-5. Packaging: Velopack, SignPath, release workflow, winget, Store MSIX.
+1. ~~Record of saved copies~~: done 2026-12-25 (see Status). The Done icons, counts and View copy / Show in folder
+   that use it come with step 2.
+2. **Main window redesign** from the mockup (see above). Build and review it in steps: toolbar and photo list
+   first, then the line above the photo and the bottom bar, then the first-start and empty-folder screens, then
+   the tip bar and window-size behaviour.
+3. **Straighten in the main window** (replaces the planned fine-rotate dialog): a slider under the photo; the
+   crop frame stays still while the photo turns under it, around the frame's centre; grid inside the frame; the
+   frame shrinks to avoid blank corners (on by default). Needs the crop stored as a centre point on the original
+   plus width, height and angle instead of fractions of the shown picture (`PhotoEdits`, `CropOverlay`,
+   the processor; raise the version in `SavedCopiesStore` and convert older entries; update the crop convention above when done). Check the old Cropper.exe's rotate dialog first.
+4. Zoom (Fit / Actual size); HEIC preview fallback via Magick.NET; option to convert output to JPEG.
+5. Dark theme, app icon, help (Markdown on GitHub).
+6. Packaging: Velopack, SignPath, release workflow, winget, Store MSIX.

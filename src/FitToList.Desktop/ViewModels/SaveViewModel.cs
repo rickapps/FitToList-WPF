@@ -16,17 +16,20 @@ public partial class SaveViewModel : ObservableObject
 {
     private readonly AppSettings _original;
     private readonly string _defaultName;
+    private readonly string? _earlierCopy;
     private readonly int _width;
     private readonly int _height;
     private readonly IDialogService _dialogs;
     private string _suggestedName;
 
+    /// <param name="earlierCopy">This photo's earlier copy, if it may be replaced; its name is then suggested.</param>
     /// <param name="width">Width of the picture to be saved, after rotation and cropping but before reducing.</param>
     /// <param name="height">See <paramref name="width"/>.</param>
     /// <param name="useForFolder">Whether "use these settings for the rest of this folder" is already on.</param>
     public SaveViewModel(
         AppSettings settings,
         string sourcePath,
+        string? earlierCopy,
         int width,
         int height,
         bool isCropped,
@@ -36,6 +39,7 @@ public partial class SaveViewModel : ObservableObject
     {
         _original = settings;
         _defaultName = PhotoFolder.OutputFileName(sourcePath);
+        _earlierCopy = earlierCopy;
         _width = width;
         _height = height;
         _dialogs = dialogs;
@@ -85,8 +89,10 @@ public partial class SaveViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private string _name;
 
-    /// <summary>Why the suggested name isn't simply the original's, or null.</summary>
-    public string? NameNote => Name == _suggestedName && _suggestedName != _defaultName
+    /// <summary>That an earlier copy will be replaced, or why the suggested name isn't simply the original's; or null.</summary>
+    public string? NameNote => ReplacesEarlierCopy
+        ? "This replaces the copy you saved earlier. To keep both, enter a different name."
+        : Name == _suggestedName && _suggestedName != _defaultName
         ? $"There is already a picture named {_defaultName} in this folder, so this one gets a new name."
         : null;
 
@@ -111,8 +117,24 @@ public partial class SaveViewModel : ObservableObject
         SaveCommand.NotifyCanExecuteChanged();
     }
 
-    private string SuggestName() =>
-        SaveIn.Folder is { } folder ? OutputFileNames.FirstFree(folder, _defaultName) : _defaultName;
+    private string SuggestName() => SaveIn.Folder switch
+    {
+        null => _defaultName,
+        var folder when IsEarlierCopyIn(folder) => Path.GetFileName(_earlierCopy!),
+        var folder => OutputFileNames.FirstFree(folder, _defaultName),
+    };
+
+    private bool IsEarlierCopyIn(string folder) =>
+        _earlierCopy is not null && OutputFileNames.IsSameFolder(Path.GetDirectoryName(_earlierCopy)!, folder);
+
+    /// <summary>Whether the folder and name are those of this photo's earlier copy.</summary>
+    private bool ReplacesEarlierCopy =>
+        SaveIn.Folder is { } folder
+        && IsEarlierCopyIn(folder)
+        && string.Equals(
+            OutputFileNames.Complete(Name, _defaultName),
+            Path.GetFileName(_earlierCopy),
+            StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Where the picture will be saved; only meaningful once the dialog is accepted.</summary>
     public string DestinationPath => Path.Combine(SaveIn.Folder!, OutputFileNames.Complete(Name, _defaultName)!);
@@ -137,8 +159,8 @@ public partial class SaveViewModel : ObservableObject
                 return "That name can't be used. Names can't contain \\ / : * ? \" < > or |";
             }
 
-            // Anything already in the originals' folder may be an original, so never offer to replace it.
-            return SaveIn.IsSourceFolder && File.Exists(Path.Combine(SaveIn.Folder!, name))
+            // Anything else already in the originals' folder may be an original, so never offer to replace it.
+            return !ReplacesEarlierCopy && SaveIn.IsSourceFolder && File.Exists(Path.Combine(SaveIn.Folder!, name))
                 ? "Your original photos are in this folder, and there is already a picture with that name. Enter another name."
                 : null;
         }
@@ -156,7 +178,7 @@ public partial class SaveViewModel : ObservableObject
         }
 
         var path = DestinationPath;
-        if (File.Exists(path) && !_dialogs.Confirm(
+        if (!ReplacesEarlierCopy && File.Exists(path) && !_dialogs.Confirm(
                 "Replace picture?",
                 $"There is already a picture named {Path.GetFileName(path)} in this folder.\n\nIf you continue, it will be replaced."))
         {

@@ -1,4 +1,5 @@
 using FitToList.Core.Files;
+using FitToList.Core.History;
 using FitToList.Core.Imaging;
 using FitToList.Core.Settings;
 using ImageMagick;
@@ -42,8 +43,12 @@ public sealed record BatchResult(
 /// purpose only sets the quality. Originals are never changed: in their own folder every copy gets a
 /// free name, whatever <see cref="ExistingPicture"/> says.
 /// </summary>
-public sealed class BatchProcessor(IImageProcessor processor, OutputFolderResolver folders)
+public sealed class BatchProcessor(
+    IImageProcessor processor, OutputFolderResolver folders, SavedCopiesStore copies)
 {
+    /// <summary>How often the record of copies is written, so that little is lost if the app is closed partway.</summary>
+    private const int SaveRecordEvery = 25;
+
     /// <param name="stop">Stops after the current picture; pictures already saved are kept.</param>
     public async Task<BatchResult> RunAsync(
         IEnumerable<string> files,
@@ -54,6 +59,27 @@ public sealed class BatchProcessor(IImageProcessor processor, OutputFolderResolv
         ExistingPicture existing = ExistingPicture.KeepBoth,
         IProgress<BatchProgress>? progress = null,
         CancellationToken stop = default)
+    {
+        try
+        {
+            return await RunCoreAsync(
+                files, outputFolder, maxWidth, maxHeight, purpose, existing, progress, stop).ConfigureAwait(false);
+        }
+        finally
+        {
+            copies.Save();
+        }
+    }
+
+    private async Task<BatchResult> RunCoreAsync(
+        IEnumerable<string> files,
+        string outputFolder,
+        int maxWidth,
+        int maxHeight,
+        PicturePurpose purpose,
+        ExistingPicture existing,
+        IProgress<BatchProgress>? progress,
+        CancellationToken stop)
     {
         var list = files.ToList();
         var failures = new List<BatchFailure>();
@@ -97,10 +123,16 @@ public sealed class BatchProcessor(IImageProcessor processor, OutputFolderResolv
                 purpose.JpegQuality(),
                 purpose.AllowsRecompression());
 
+            var originalStamp = FileStamp.Of(file);
             try
             {
                 await processor.ProcessAsync(request, CancellationToken.None).ConfigureAwait(false);
                 written.Add(destination);
+                Record(file, originalStamp, destination);
+                if (written.Count % SaveRecordEvery == 0)
+                {
+                    copies.Save();
+                }
             }
             catch (Exception ex) when (IsDiskFull(ex))
             {
@@ -120,6 +152,18 @@ public sealed class BatchProcessor(IImageProcessor processor, OutputFolderResolv
         }
 
         return Result(BatchEnd.Completed);
+    }
+
+    private void Record(string file, FileStamp? originalStamp, string destination)
+    {
+        // A copy the user made by hand matters more than this one, so keep it and its edits on record.
+        if (copies.Find(file) is { Edits: not null, HasCopy: true } byHand
+            && !string.Equals(byHand.CopyPath, Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        copies.Add(file, originalStamp, destination, edits: null);
     }
 
     // ERROR_HANDLE_DISK_FULL and ERROR_DISK_FULL
