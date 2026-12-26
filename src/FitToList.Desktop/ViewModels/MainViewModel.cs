@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -220,13 +221,46 @@ public partial class MainViewModel : ObservableObject
         _ when Photos.Count == 0 => new(
             $"There are no photos in {FolderName}",
             "Fit To List opens JPEG, HEIC (iPhone), PNG, WebP, TIFF, GIF and BMP photos.",
-            "Open photos…"),
+            "Open photos…",
+            OpenFolderCommand),
         _ when AllDone() => new(
             "All done",
             $"Every photo in {FolderName} has a saved copy{ExceptText()}. To change one, click it in the list.",
-            "Open another folder…"),
-        _ => new("No photo is showing", "Click one in the list to open it.", "Open another folder…"),
+            "Open another folder…",
+            OpenFolderCommand),
+        _ => ToDo().ToList() switch
+        {
+            [] => new("No photo is showing", "Click one in the list to open it.", "Open another folder…", OpenFolderCommand),
+            [var photo] => new(
+                "1 photo still to do",
+                $"{photo.Name} doesn't have a saved copy yet.{NotCountedText()}",
+                "Go to this photo",
+                GoToFirstToDoCommand),
+            var photos => new(
+                $"{photos.Count} photos still to do",
+                $"They have an empty circle beside them in the list.{NotCountedText()}",
+                "Go to the first one",
+                GoToFirstToDoCommand),
+        },
     };
+
+    /// <summary>The photos without a copy, leaving out any found to be damaged.</summary>
+    private IEnumerable<PhotoItem> ToDo() => Photos.Where(p => !p.IsDone && !p.CannotOpen);
+
+    /// <summary>Damaged photos have an empty circle too, so say why the number doesn't match the circles.</summary>
+    private string NotCountedText()
+    {
+        var bad = Photos.Where(p => !p.IsDone && p.CannotOpen).ToList();
+        return bad.Count switch
+        {
+            0 => "",
+            1 => $" {bad[0].Name} isn't counted, because it can't be opened.",
+            _ => $" {bad.Count} others aren't counted, because they can't be opened.",
+        };
+    }
+
+    [RelayCommand]
+    private void GoToFirstToDo() => CurrentPhoto = ToDo().FirstOrDefault() ?? CurrentPhoto;
 
     /// <summary>Whether every photo that can be opened has a copy.</summary>
     private bool AllDone() => Photos.Any(p => p.IsDone) && Photos.All(p => p.IsDone || p.CannotOpen);
@@ -242,7 +276,8 @@ public partial class MainViewModel : ObservableObject
         };
     }
 
-    private void ShowAllDone()
+    /// <summary>Shows <see cref="Message"/> in place of the photo: all done, or how many are still to do.</summary>
+    private void ShowMessage()
     {
         CurrentPhoto = null;
         OnPropertyChanged(nameof(Message));
@@ -437,8 +472,8 @@ public partial class MainViewModel : ObservableObject
             var isDone = photos.Select(p => _copies.Find(p.FullPath)?.HasCopy == true).ToList();
             var rest = photos.Where((_, i) => !isDone[i]);
 
-            // If only damaged photos are left, the folder is done. Stops at the first good one, so this is quick.
-            return (isDone, showAllDone && isDone.Contains(true) ? rest.TakeWhile(p => !CanOpen(p)).ToList() : []);
+            // If only damaged photos are left, the folder is done.
+            return (isDone, showAllDone && isDone.Contains(true) ? DamagedBeforeFirstGood(rest) : []);
         });
         if (refresh != _doneRefresh)
         {
@@ -456,13 +491,18 @@ public partial class MainViewModel : ObservableObject
         }
 
         PhotoCounts = CountText(done.Count(d => d));
+        OnPropertyChanged(nameof(Message)); // it may be showing how many are still to do
 
         // Unless the user has picked another photo in the meantime.
         if (showAllDone && AllDone() && CurrentPhoto == showing)
         {
-            ShowAllDone();
+            ShowMessage();
         }
     }
+
+    /// <summary>Stops at the first photo that opens, so it is quick unless many are damaged.</summary>
+    private static List<PhotoItem> DamagedBeforeFirstGood(IEnumerable<PhotoItem> photos) =>
+        photos.TakeWhile(p => !CanOpen(p)).ToList();
 
     private static bool CanOpen(PhotoItem photo)
     {
@@ -621,25 +661,48 @@ public partial class MainViewModel : ObservableObject
         }
 
         // Don't skip a photo if the user already moved on during the save.
-        if (_settings.GoToNextPicture && CurrentPhoto == photo && AllDone())
+        if (_settings.GoToNextPicture && CurrentPhoto == photo)
         {
-            ShowAllDone();
-        }
-        else if (_settings.GoToNextPicture && CurrentPhoto == photo && CanGoNext())
-        {
-            Next();
-
-            // The only photo left was a damaged one.
-            if (AllDone())
-            {
-                ShowAllDone();
-            }
+            await GoToNextToDoAsync();
         }
         else
         {
             ShowPhotoLine(); // the copy now exists, or the quality may have been changed
         }
     }
+
+    /// <summary>
+    /// After a save, goes to the next photo without a copy. If there are none further down the list, says that
+    /// everything is done or how many were skipped.
+    /// </summary>
+    private async Task GoToNextToDoAsync()
+    {
+        if (NextToDo() is { } next)
+        {
+            CurrentPhoto = next;
+            if (!next.CannotOpen)
+            {
+                return;
+            }
+        }
+
+        // At the end of the list, or at a damaged photo that may be the last. Damaged photos aren't still to do,
+        // so find out about the ones not looked at yet: those further down first, then any skipped earlier.
+        var showing = CurrentPhoto;
+        var unknown = ToDo().OrderBy(p => Photos.IndexOf(p) < CurrentIndex).ToList();
+        foreach (var photo in await Task.Run(() => DamagedBeforeFirstGood(unknown)))
+        {
+            photo.CannotOpen = true;
+        }
+
+        // Unless the user has picked another photo in the meantime.
+        if (CurrentPhoto == showing && NextToDo() is null)
+        {
+            ShowMessage();
+        }
+    }
+
+    private PhotoItem? NextToDo() => ToDo().FirstOrDefault(p => Photos.IndexOf(p) > CurrentIndex);
 
     private ProcessRequest CopyRequest(PhotoItem photo, string destination, PhotoEdits edits)
     {
@@ -803,5 +866,6 @@ public partial class MainViewModel : ObservableObject
 }
 
 /// <summary>Shown in place of the photo.</summary>
-/// <param name="Button">Text of the button, which opens a folder.</param>
-public sealed record PhotoAreaMessage(string Title, string Detail, string Button);
+/// <param name="Button">Text of the button.</param>
+/// <param name="Command">What the button does.</param>
+public sealed record PhotoAreaMessage(string Title, string Detail, string Button, ICommand Command);

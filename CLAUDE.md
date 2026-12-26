@@ -127,7 +127,9 @@ suggests 800-1600).
 Third part (2026-12-25): the first-start screen (`WelcomeView`, shown while no folder is open; `AppSettings.SourceFolder`
 is null until one has been, so a first run no longer opens Pictures) and, in place of the photo, `MainViewModel.Message`
 for an empty folder and for "All done". All done shows on opening a folder where every photo has a copy, after a batch,
-and after the last save if "Go to next picture" is on. Photos that can't be opened don't count, but are mentioned; clicking a photo in the list shows it as usual. An empty folder is
+and after the last save if "Go to next picture" is on. Photos that can't be opened don't count, but are mentioned; clicking a photo in the list shows it as usual.
+After a save, "Go to next picture" goes to the next photo without a copy (Previous and Next still go through all of them);
+if none are left further down but some were skipped, the message is "2 photos still to do" with "Go to the first one". An empty folder is
 looked at again when the window comes to the front, for sellers who copy photos into the same folder each time. When
 Straighten exists, mention it on the first-start screen.
 

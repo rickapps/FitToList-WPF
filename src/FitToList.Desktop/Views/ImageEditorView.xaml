@@ -12,7 +12,7 @@
     <Grid>
         <Border Background="#E6E6E6" CornerRadius="8" />
 
-        <!-- No photo: the folder is empty, or every photo is done. -->
+        <!-- No photo: the folder is empty, every photo is done, or some were skipped. -->
         <StackPanel DataContext="{Binding Message}" MaxWidth="480" Margin="24" VerticalAlignment="Center">
             <StackPanel.Style>
                 <Style TargetType="StackPanel">
@@ -27,8 +27,7 @@
             <TextBlock Text="{Binding Detail}" FontSize="14" Margin="0,8,0,20" TextWrapping="Wrap" TextAlignment="Center"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             <controls:CommandButton Style="{StaticResource AccentCommandButton}" HorizontalAlignment="Center" Padding="20,0"
-                                    Icon="{StaticResource OpenIcon}" Text="{Binding Button}"
-                                    Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                    Text="{Binding Button}" Command="{Binding Command}" />
         </StackPanel>
 
         <!-- Fit-to-window view. TODO: zoom / 100% ("true size") mode inside a ScrollViewer.

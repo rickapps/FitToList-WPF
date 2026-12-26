@@ -29,7 +29,7 @@
                         <Border x:Name="Highlight" CornerRadius="{TemplateBinding CornerRadius}"
                                 Padding="{TemplateBinding Padding}" Background="Transparent">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Viewbox Width="20" Height="20">
+                                <Viewbox x:Name="IconBox" Width="20" Height="20">
                                     <Canvas Width="24" Height="24">
                                         <Path Data="{TemplateBinding Icon}" Stroke="{TemplateBinding Foreground}"
                                               StrokeThickness="1.6" StrokeLineJoin="Round"
@@ -42,6 +42,10 @@
                         </Border>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="Icon" Value="{x:Null}">
+                            <Setter TargetName="IconBox" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Label" Property="Margin" Value="0" />
+                        </Trigger>
                         <Trigger Property="Text" Value="{x:Null}">
                             <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
                         </Trigger>

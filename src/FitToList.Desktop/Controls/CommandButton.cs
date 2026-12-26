@@ -16,7 +16,7 @@ public sealed class CommandButton : Button
     public static readonly DependencyProperty CornerRadiusProperty = DependencyProperty.Register(
         nameof(CornerRadius), typeof(CornerRadius), typeof(CommandButton), new PropertyMetadata(new CornerRadius(6)));
 
-    /// <summary>Drawn as lines on a 24 × 24 grid.</summary>
+    /// <summary>Drawn as lines on a 24 × 24 grid. Null for a word alone.</summary>
     public Geometry? Icon
     {
         get => (Geometry?)GetValue(IconProperty);
