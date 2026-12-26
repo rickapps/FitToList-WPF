@@ -12,6 +12,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = _viewModel = viewModel;
+        Activated += (_, _) => _viewModel.LookForNewPhotos();
     }
 
     // Previous, Next and saving can move to a photo that is scrolled out of sight.

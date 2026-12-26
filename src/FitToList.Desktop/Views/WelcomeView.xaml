@@ -1,0 +1,138 @@
+<UserControl x:Class="FitToList.Desktop.Views.WelcomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:controls="clr-namespace:FitToList.Desktop.Controls"
+             xmlns:vm="clr-namespace:FitToList.Desktop.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
+             d:DesignWidth="1100" d:DesignHeight="600" Focusable="False">
+
+    <UserControl.Resources>
+        <Style x:Key="Quiet" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style x:Key="StepTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="StepCircle" TargetType="Border">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Margin" Value="0,2,14,0" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        </Style>
+        <Style x:Key="StepNumber" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <Grid MaxWidth="980" Margin="32,16" VerticalAlignment="Center">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="40" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Why the last folder wasn't opened -->
+            <Border Grid.ColumnSpan="3" Margin="0,0,0,24" Padding="14,10" CornerRadius="6"
+                    Background="#FFF4CE" BorderBrush="#F0DC9A" BorderThickness="1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding WelcomeNotice}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding WelcomeNotice}" FontSize="14" Foreground="#5A3500" TextWrapping="Wrap" />
+            </Border>
+
+            <StackPanel Grid.Row="1" VerticalAlignment="Center">
+                <TextBlock Text="Get your photos ready to list" FontSize="30" FontWeight="SemiBold" TextWrapping="Wrap"
+                           AutomationProperties.HeadingLevel="Level1" />
+                <!-- TODO: say "Crop, straighten and shrink" and "Turn or straighten it" once Straighten exists. -->
+                <TextBlock FontSize="15" LineHeight="22" TextWrapping="Wrap" Margin="0,10,0,20"
+                           Text="Crop, turn and shrink photos for eBay, Etsy, Facebook Marketplace or email. Fit To List saves a copy, so your originals stay just as they were." />
+                    <DockPanel Margin="0,0,0,14">
+                        <Border Style="{StaticResource StepCircle}">
+                            <TextBlock Text="1" Style="{StaticResource StepNumber}" />
+                        </Border>
+                        <StackPanel>
+                            <TextBlock Text="Open your photos" Style="{StaticResource StepTitle}" />
+                            <TextBlock Text="Pick a folder, or drag photos onto this window." Style="{StaticResource Quiet}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,0,0,14">
+                        <Border Style="{StaticResource StepCircle}">
+                            <TextBlock Text="2" Style="{StaticResource StepNumber}" />
+                        </Border>
+                        <StackPanel>
+                            <TextBlock Text="Drag around the part you want" Style="{StaticResource StepTitle}" />
+                            <TextBlock Text="Turn it if needed." Style="{StaticResource Quiet}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,0,0,14">
+                        <Border Style="{StaticResource StepCircle}">
+                            <TextBlock Text="3" Style="{StaticResource StepNumber}" />
+                        </Border>
+                        <StackPanel>
+                            <TextBlock Text="Save a copy and go to the next photo" Style="{StaticResource StepTitle}" />
+                            <TextBlock Text="{Binding WelcomeCopiesText}" Style="{StaticResource Quiet}" />
+                        </StackPanel>
+                    </DockPanel>
+                <TextBlock Style="{StaticResource Quiet}" Margin="0,6,0,0"><Run Text="Lots of photos? Use " /><Run
+                    Text="Resize all" FontWeight="SemiBold" /><Run Text=" to shrink a whole folder at once." /></TextBlock>
+            </StackPanel>
+
+            <!-- Only a hint: photos can be dropped anywhere on the window. -->
+            <Grid Grid.Row="1" Grid.Column="2">
+                <Rectangle Fill="White" Stroke="#B8C9DC" StrokeThickness="2" StrokeDashArray="4 3" RadiusX="12" RadiusY="12" />
+                <StackPanel Margin="32,40" VerticalAlignment="Center">
+                    <Viewbox Width="120" Height="100">
+                        <Canvas Width="96" Height="80">
+                            <Rectangle Canvas.Left="22" Canvas.Top="6" Width="60" Height="46" RadiusX="6" RadiusY="6"
+                                       Fill="#DCE8F5" RenderTransformOrigin="0.5,0.5">
+                                <Rectangle.RenderTransform>
+                                    <RotateTransform Angle="8" />
+                                </Rectangle.RenderTransform>
+                            </Rectangle>
+                            <Rectangle Canvas.Left="11" Canvas.Top="15" Width="64" Height="50" RadiusX="6" RadiusY="6" Fill="White"
+                                       Stroke="{DynamicResource AccentFillColorDefaultBrush}" StrokeThickness="2.5" />
+                            <Ellipse Canvas.Left="23" Canvas.Top="25" Width="10" Height="10" Opacity="0.5"
+                                     Fill="{DynamicResource AccentFillColorDefaultBrush}" />
+                            <Path Data="M16 58l16 -16 10 10 8 -8 20 14" StrokeThickness="2.5" StrokeLineJoin="Round"
+                                  Stroke="{DynamicResource AccentFillColorDefaultBrush}" />
+                            <Ellipse Canvas.Left="64" Canvas.Top="48" Width="28" Height="28"
+                                     Fill="{DynamicResource AccentFillColorDefaultBrush}" />
+                            <Path Data="M78 55v14 M71 62h14" Stroke="White" StrokeThickness="2.5"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        </Canvas>
+                    </Viewbox>
+                    <TextBlock Text="Drag photos or a folder here" FontSize="18" FontWeight="SemiBold"
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,18,0,0" />
+                    <TextBlock Style="{StaticResource Quiet}" Text="JPEG, HEIC (iPhone), PNG, WebP, TIFF and GIF"
+                               TextAlignment="Center" Margin="0,8,0,18" />
+                    <controls:CommandButton Style="{StaticResource AccentCommandButton}" HorizontalAlignment="Center"
+                                            Padding="20,0" Height="40" Icon="{StaticResource OpenIcon}" Text="Open photos…"
+                                            Command="{Binding OpenFolderCommand}" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

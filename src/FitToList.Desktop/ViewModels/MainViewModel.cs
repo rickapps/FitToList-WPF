@@ -49,7 +49,8 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FolderName))]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
-    [NotifyPropertyChangedFor(nameof(EmptyText))]
+    [NotifyPropertyChangedFor(nameof(HasFolder))]
+    [NotifyPropertyChangedFor(nameof(HasNoFolder))]
     private string? _currentFolder;
 
     public string? FolderName => CurrentFolder is { } folder ? FolderText.Name(folder) : null;
@@ -73,7 +74,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PositionText))]
-    [NotifyPropertyChangedFor(nameof(EmptyText))]
+    [NotifyPropertyChangedFor(nameof(Message))]
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
     [NotifyCanExecuteChangedFor(nameof(PreviousCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
@@ -183,44 +184,111 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(BatchResizeCommand))]
     private bool _isBusy;
 
-    /// <summary>
-    /// Shown in place of the photo when there is none. TODO: the mockup's first-start and empty-folder screens.
-    /// </summary>
-    public string? EmptyText => CurrentPhoto is not null ? null
-        : CurrentFolder is null ? "Click Open photos, or drag a photo onto this window."
-        : $"There are no photos in {FolderName}.";
+    // ---- When there is no photo to show ----
+
+    public bool HasFolder => CurrentFolder is not null;
+
+    /// <summary>Shows the first-start screen instead of the photo list and photo.</summary>
+    public bool HasNoFolder => !HasFolder;
+
+    /// <summary>On the first-start screen: why the last folder wasn't opened, or null.</summary>
+    [ObservableProperty]
+    private string? _welcomeNotice;
+
+    /// <summary>On the first-start screen: where copies will go and how big they will be.</summary>
+    public string WelcomeCopiesText
+    {
+        get
+        {
+            var folder = _settings.OutputFolderKind == OutputFolderKind.ProcessedSubfolder
+                ? $"a {OutputFolderResolver.ProcessedSubfolderName} folder inside your photos' folder"
+                : FolderText.NameWithParent(_outputResolver.Preferred(_settings, sourceFolder: ""));
+            var size = _settings.Purpose switch
+            {
+                PicturePurpose.Email => "sized for email",
+                PicturePurpose.Best => "at full size",
+                _ => "sized for the web",
+            };
+            return $"Copies go to {folder}, {size}.";
+        }
+    }
+
+    /// <summary>Shown in place of the photo when a folder is open but no photo is; otherwise null.</summary>
+    public PhotoAreaMessage? Message => (CurrentPhoto, CurrentFolder) switch
+    {
+        (not null, _) or (_, null) => null,
+        _ when Photos.Count == 0 => new(
+            $"There are no photos in {FolderName}",
+            "Fit To List opens JPEG, HEIC (iPhone), PNG, WebP, TIFF, GIF and BMP photos.",
+            "Open photos…"),
+        _ when AllDone() => new(
+            "All done",
+            $"Every photo in {FolderName} has a saved copy{ExceptText()}. To change one, click it in the list.",
+            "Open another folder…"),
+        _ => new("No photo is showing", "Click one in the list to open it.", "Open another folder…"),
+    };
+
+    /// <summary>Whether every photo that can be opened has a copy.</summary>
+    private bool AllDone() => Photos.Any(p => p.IsDone) && Photos.All(p => p.IsDone || p.CannotOpen);
+
+    private string ExceptText()
+    {
+        var bad = Photos.Where(p => !p.IsDone).ToList();
+        return bad.Count switch
+        {
+            0 => "",
+            1 => $", except {bad[0].Name}, which can't be opened",
+            _ => $", except {bad.Count} that can't be opened",
+        };
+    }
+
+    private void ShowAllDone()
+    {
+        CurrentPhoto = null;
+        OnPropertyChanged(nameof(Message));
+    }
 
     // ---- Opening photos ----
 
     [RelayCommand]
     private void OpenFolder()
     {
-        if (_dialogs.PickFolder(CurrentFolder ?? _settings.SourceFolder) is { } folder)
+        var start = CurrentFolder ?? _settings.SourceFolder
+            ?? Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+        if (_dialogs.PickFolder(start) is { } folder)
         {
             LoadFolder(folder);
         }
     }
 
-    /// <summary>
-    /// Reopens the folder from the last run. If it is gone, unreadable or has no photos, nothing is
-    /// opened and the welcome message stays.
-    /// </summary>
+    /// <summary>Reopens the folder from the last run. If it can't be, the first-start screen says why.</summary>
     public void OpenLastFolder()
     {
-        var folder = _settings.SourceFolder;
-        try
+        if (_settings.SourceFolder is not { } folder)
         {
-            if (!Directory.Exists(folder) || PhotoFolder.EnumerateImages(folder).Count == 0)
-            {
-                return;
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return;
+            return; // first run
         }
 
-        LoadFolder(folder);
+        if (!Directory.Exists(folder))
+        {
+            WelcomeNotice = $"Couldn't find {FolderText.Name(folder)}. It may be on a drive that isn't plugged in.";
+        }
+        else if (!TryLoadFolder(folder))
+        {
+            WelcomeNotice = $"Couldn't open {FolderText.Name(folder)}. You may not have permission to see what's in it.";
+        }
+    }
+
+    /// <summary>
+    /// Looks again in a folder that had no photos, e.g. after the user has copied some in from the camera.
+    /// Called when the window comes to the front.
+    /// </summary>
+    public void LookForNewPhotos()
+    {
+        if (CurrentFolder is { } folder && Photos.Count == 0)
+        {
+            TryLoadFolder(folder);
+        }
     }
 
     /// <summary>Opens a folder, or a photo's folder with that photo selected.</summary>
@@ -233,17 +301,38 @@ public partial class MainViewModel : ObservableObject
         else if (File.Exists(path))
         {
             var fullPath = Path.GetFullPath(path);
-            LoadFolder(Path.GetDirectoryName(fullPath)!);
+            LoadFolder(Path.GetDirectoryName(fullPath)!, showAllDone: false);
             CurrentPhoto = Photos.FirstOrDefault(
                 p => string.Equals(p.FullPath, fullPath, StringComparison.OrdinalIgnoreCase)) ?? CurrentPhoto;
         }
     }
 
-    private void LoadFolder(string folder)
+    /// <param name="showAllDone">False when a particular photo was asked for.</param>
+    private void LoadFolder(string folder, bool showAllDone = true)
+    {
+        if (!TryLoadFolder(folder, showAllDone))
+        {
+            _dialogs.ShowError(
+                "Could not open the folder", $"{folder}\n\nYou may not have permission to see what's in it.");
+        }
+    }
+
+    /// <returns>False if the folder can't be read; then whatever was open stays open.</returns>
+    private bool TryLoadFolder(string folder, bool showAllDone = true)
     {
         folder = Path.GetFullPath(folder); // remembered for next time, so it can't stay relative
+        IReadOnlyList<string> paths;
+        try
+        {
+            paths = PhotoFolder.EnumerateImages(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+
         Photos.Clear();
-        foreach (var path in PhotoFolder.EnumerateImages(folder))
+        foreach (var path in paths)
         {
             Photos.Add(new PhotoItem(path));
         }
@@ -259,8 +348,10 @@ public partial class MainViewModel : ObservableObject
         _settingsStore.Save(_settings);
         OutputFolder = PreferredOutputFolder();
 
-        RefreshDone();
         CurrentPhoto = Photos.FirstOrDefault();
+        OnPropertyChanged(nameof(Message));
+        RefreshDone(showAllDone);
+        return true;
     }
 
     partial void OnCurrentPhotoChanged(PhotoItem? value)
@@ -276,9 +367,11 @@ public partial class MainViewModel : ObservableObject
         try
         {
             PreviewImage = PreviewLoader.Load(value.FullPath);
+            value.CannotOpen = false;
         }
         catch (Exception)
         {
+            value.CannotOpen = true;
             PhotoLine.ShowCannotOpen(value, CanGoNext() ? "Click Next to skip it." : "");
             return;
         }
@@ -331,13 +424,22 @@ public partial class MainViewModel : ObservableObject
     /// Updates the Done icons and the counts. Looking for the copies is done in the background, as they may be
     /// on a slow or unplugged drive.
     /// </summary>
-    private async void RefreshDone()
+    /// <param name="showAllDone">If every photo turns out to be done, say so in place of the photo.</param>
+    private async void RefreshDone(bool showAllDone = false)
     {
         int refresh = ++_doneRefresh;
+        var showing = CurrentPhoto;
         var photos = Photos.ToList();
         PhotoCounts = CountText(photos.Count(p => p.IsDone));
 
-        var done = await Task.Run(() => photos.Select(p => _copies.Find(p.FullPath)?.HasCopy == true).ToList());
+        var (done, cannotOpen) = await Task.Run(() =>
+        {
+            var isDone = photos.Select(p => _copies.Find(p.FullPath)?.HasCopy == true).ToList();
+            var rest = photos.Where((_, i) => !isDone[i]);
+
+            // If only damaged photos are left, the folder is done. Stops at the first good one, so this is quick.
+            return (isDone, showAllDone && isDone.Contains(true) ? rest.TakeWhile(p => !CanOpen(p)).ToList() : []);
+        });
         if (refresh != _doneRefresh)
         {
             return; // a newer one is on its way
@@ -348,7 +450,31 @@ public partial class MainViewModel : ObservableObject
             photos[i].IsDone = done[i];
         }
 
+        foreach (var photo in cannotOpen)
+        {
+            photo.CannotOpen = true;
+        }
+
         PhotoCounts = CountText(done.Count(d => d));
+
+        // Unless the user has picked another photo in the meantime.
+        if (showAllDone && AllDone() && CurrentPhoto == showing)
+        {
+            ShowAllDone();
+        }
+    }
+
+    private static bool CanOpen(PhotoItem photo)
+    {
+        try
+        {
+            PreviewLoader.Load(photo.FullPath);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private string CountText(int copies)
@@ -480,6 +606,7 @@ public partial class MainViewModel : ObservableObject
             await _processor.ProcessAsync(request);
             _copies.Add(photo.FullPath, originalStamp, destination, edits);
             _copies.Save();
+            photo.IsDone = true;
             RefreshDone();
             ShowSavedMessage($"Saved as {Path.GetFileName(destination)}");
         }
@@ -494,9 +621,19 @@ public partial class MainViewModel : ObservableObject
         }
 
         // Don't skip a photo if the user already moved on during the save.
-        if (_settings.GoToNextPicture && CurrentPhoto == photo && CanGoNext())
+        if (_settings.GoToNextPicture && CurrentPhoto == photo && AllDone())
+        {
+            ShowAllDone();
+        }
+        else if (_settings.GoToNextPicture && CurrentPhoto == photo && CanGoNext())
         {
             Next();
+
+            // The only photo left was a damaged one.
+            if (AllDone())
+            {
+                ShowAllDone();
+            }
         }
         else
         {
@@ -591,7 +728,7 @@ public partial class MainViewModel : ObservableObject
             _settings, CurrentFolder!, Photos.Select(p => p.FullPath).ToList(), _batchProcessor, _outputResolver, _dialogs);
         _dialogs.RunBatch(batch);
 
-        RefreshDone();
+        RefreshDone(showAllDone: true);
         _settings = batch.Settings;
         _settingsStore.Save(_settings);
 
@@ -619,6 +756,7 @@ public partial class MainViewModel : ObservableObject
 
         _settings = editor.ToSettings();
         _settingsStore.Save(_settings);
+        OnPropertyChanged(nameof(WelcomeCopiesText));
         UpdatePhotoLine();
     }
 
@@ -663,3 +801,7 @@ public partial class MainViewModel : ObservableObject
     private string? PreferredOutputFolder() =>
         CurrentFolder is null ? null : _outputResolver.Preferred(_settings, CurrentFolder);
 }
+
+/// <summary>Shown in place of the photo.</summary>
+/// <param name="Button">Text of the button, which opens a folder.</param>
+public sealed record PhotoAreaMessage(string Title, string Detail, string Button);

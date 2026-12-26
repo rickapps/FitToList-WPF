@@ -23,9 +23,8 @@ public enum MeasurementUnit
 /// <summary>User settings, remembered between runs (replaces the old registry "Settings" keys).</summary>
 public sealed record AppSettings
 {
-    /// <summary>Last folder of originals the user opened (old key: Source).</summary>
-    public string SourceFolder { get; init; } =
-        Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+    /// <summary>Last folder of originals the user opened (old key: Source); null until one has been.</summary>
+    public string? SourceFolder { get; init; }
 
     /// <summary>Old key: Folder.</summary>
     public OutputFolderKind OutputFolderKind { get; init; } = OutputFolderKind.Desktop;

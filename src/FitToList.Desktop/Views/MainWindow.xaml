@@ -122,72 +122,76 @@
         </DockPanel>
 
         <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="280" MinWidth="220" />
-                <ColumnDefinition Width="4" />
-                <ColumnDefinition Width="*" MinWidth="200" />
-            </Grid.ColumnDefinitions>
+            <views:WelcomeView Visibility="{Binding HasNoFolder, Converter={StaticResource BoolToVisibility}}" />
 
-            <DockPanel Grid.Column="0">
-                <StackPanel DockPanel.Dock="Top" Margin="16,12,16,10">
-                    <TextBlock Text="{Binding FolderName}" ToolTip="{Binding CurrentFolder}"
-                               FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding PhotoCounts}" FontSize="12" Margin="0,2,0,0"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
+            <Grid Visibility="{Binding HasFolder, Converter={StaticResource BoolToVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="280" MinWidth="220" />
+                    <ColumnDefinition Width="4" />
+                    <ColumnDefinition Width="*" MinWidth="200" />
+                </Grid.ColumnDefinitions>
 
-                <!-- Only a hint: photos can be dropped anywhere on the window. -->
-                <Grid DockPanel.Dock="Bottom" Margin="12,8,12,12">
-                    <Rectangle Stroke="#C4C4C4" StrokeThickness="1.5" StrokeDashArray="3 3" RadiusX="8" RadiusY="8" />
-                    <TextBlock Text="Drop photos or a folder here" FontSize="12" Margin="10" TextWrapping="Wrap"
-                               HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                </Grid>
-
-                <ListBox ItemsSource="{Binding Photos}" SelectedItem="{Binding CurrentPhoto}"
-                         ItemContainerStyle="{StaticResource PhotoRow}" SelectionChanged="OnPhotoSelected"
-                         Background="Transparent" BorderThickness="0" Padding="6,0" FontSize="13"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         AutomationProperties.Name="Photos" />
-            </DockPanel>
-
-            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" />
-
-            <DockPanel Grid.Column="2">
-                <!-- TODO: Fit / Actual size on the right, with zoom. -->
-                <Grid DockPanel.Dock="Bottom" Margin="16,10,16,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" MinWidth="290" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <DockPanel HorizontalAlignment="Left" ToolTip="{Binding OutputFolder}">
-                        <DockPanel.Style>
-                            <Style TargetType="DockPanel">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding OutputFolder}" Value="{x:Null}">
-                                        <Setter Property="Visibility" Value="Hidden" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </DockPanel.Style>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Change" FontSize="13"
-                                Margin="4,0,12,0" AutomationProperties.Name="Change where copies go"
-                                Command="{Binding ChangeOutputFolderCommand}" />
-                        <TextBlock VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis"><Run
-                            Text="Copies go to " /><Run Text="{Binding OutputFolderText, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
-                    </DockPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                        <Button Content="‹  Previous" Command="{Binding PreviousCommand}" ToolTip="Page Up"
-                                AutomationProperties.Name="Previous" MinWidth="96" />
-                        <TextBlock Text="{Binding PositionText}" VerticalAlignment="Center" TextAlignment="Center"
-                                   MinWidth="130" FontSize="13" />
-                        <Button Content="Next  ›" Command="{Binding NextCommand}" ToolTip="Page Down"
-                                AutomationProperties.Name="Next" MinWidth="96" />
+                <DockPanel Grid.Column="0">
+                    <StackPanel DockPanel.Dock="Top" Margin="16,12,16,10">
+                        <TextBlock Text="{Binding FolderName}" ToolTip="{Binding CurrentFolder}"
+                                   FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding PhotoCounts}" FontSize="12" Margin="0,2,0,0"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
-                </Grid>
-                <views:PhotoLineView DockPanel.Dock="Top" />
-                <views:ImageEditorView Margin="12,0,16,0" />
-            </DockPanel>
+
+                    <!-- Only a hint: photos can be dropped anywhere on the window. -->
+                    <Grid DockPanel.Dock="Bottom" Margin="12,8,12,12">
+                        <Rectangle Stroke="#C4C4C4" StrokeThickness="1.5" StrokeDashArray="3 3" RadiusX="8" RadiusY="8" />
+                        <TextBlock Text="Drop photos or a folder here" FontSize="12" Margin="10" TextWrapping="Wrap"
+                                   HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+
+                    <ListBox ItemsSource="{Binding Photos}" SelectedItem="{Binding CurrentPhoto}"
+                             ItemContainerStyle="{StaticResource PhotoRow}" SelectionChanged="OnPhotoSelected"
+                             Background="Transparent" BorderThickness="0" Padding="6,0" FontSize="13"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="Photos" />
+                </DockPanel>
+
+                <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" />
+
+                <DockPanel Grid.Column="2">
+                    <!-- TODO: Fit / Actual size on the right, with zoom. -->
+                    <Grid DockPanel.Dock="Bottom" Margin="16,10,16,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MinWidth="290" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <DockPanel HorizontalAlignment="Left" ToolTip="{Binding OutputFolder}">
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding OutputFolder}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Hidden" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Change" FontSize="13"
+                                    Margin="4,0,12,0" AutomationProperties.Name="Change where copies go"
+                                    Command="{Binding ChangeOutputFolderCommand}" />
+                            <TextBlock VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis"><Run
+                                Text="Copies go to " /><Run Text="{Binding OutputFolderText, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                        </DockPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Button Content="‹  Previous" Command="{Binding PreviousCommand}" ToolTip="Page Up"
+                                    AutomationProperties.Name="Previous" MinWidth="96" />
+                            <TextBlock Text="{Binding PositionText}" VerticalAlignment="Center" TextAlignment="Center"
+                                       MinWidth="130" FontSize="13" />
+                            <Button Content="Next  ›" Command="{Binding NextCommand}" ToolTip="Page Down"
+                                    AutomationProperties.Name="Next" MinWidth="96" />
+                        </StackPanel>
+                    </Grid>
+                    <views:PhotoLineView DockPanel.Dock="Top" />
+                    <views:ImageEditorView Margin="12,0,16,0" />
+                </DockPanel>
+            </Grid>
         </Grid>
     </DockPanel>
 </Window>

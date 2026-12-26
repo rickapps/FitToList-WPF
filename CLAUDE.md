@@ -122,7 +122,14 @@ Second part (2026-12-25): the line above the photo (`PhotoLineView`, `PhotoLineV
 it runs 300 ms after the last edit, one at a time. A saved photo shows its copy until its edits change. The line has a
 fixed height: if it grew for a warning while the crop was dragged, the photo would move under the mouse. Badge: quick
 up to 1 MB, slow from 3 MB, nothing between. eBay's minimum was still 500 px on the longest side on 2026-12-25 (it
-suggests 800-1600). `MainViewModel.EmptyText` stands in for the first-start and empty-folder screens.
+suggests 800-1600).
+
+Third part (2026-12-25): the first-start screen (`WelcomeView`, shown while no folder is open; `AppSettings.SourceFolder`
+is null until one has been, so a first run no longer opens Pictures) and, in place of the photo, `MainViewModel.Message`
+for an empty folder and for "All done". All done shows on opening a folder where every photo has a copy, after a batch,
+and after the last save if "Go to next picture" is on. Photos that can't be opened don't count, but are mentioned; clicking a photo in the list shows it as usual. An empty folder is
+looked at again when the window comes to the front, for sellers who copy photos into the same folder each time. When
+Straighten exists, mention it on the first-start screen.
 
 Ran the app against `SampleImages` (2026-12-05): opening by command line, the file list, previews of
 every sample format (including all eight EXIF orientations and 400 dpi scans), the corrupt-file
@@ -188,7 +195,7 @@ every message". The mockup is the reference for layout and wording; these notes 
 1. ~~Record of saved copies~~: done 2026-12-25 (see Status). The Done icons, counts and View copy / Show in folder
    that use it come with step 2.
 2. **Main window redesign** from the mockup (see above). Build and review it in steps: toolbar and photo list
-   first, then the line above the photo and the bottom bar (both built 2026-12-25), then the first-start and empty-folder screens, then
+   first, then the line above the photo and the bottom bar then the first-start and empty-folder screens (all built 2026-12-25), then
    the tip bar and window-size behaviour.
 3. **Straighten in the main window** (replaces the planned fine-rotate dialog): a slider under the photo; the
    crop frame stays still while the photo turns under it, around the frame's centre; grid inside the frame; the

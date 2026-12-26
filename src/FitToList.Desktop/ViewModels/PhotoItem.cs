@@ -14,5 +14,8 @@ public sealed partial class PhotoItem(string fullPath) : ObservableObject
     [ObservableProperty]
     private bool _isDone;
 
+    /// <summary>Found to be damaged, or not a photo, so it can never be done. False until that has been tried.</summary>
+    public bool CannotOpen { get; set; }
+
     public override string ToString() => Name;
 }
