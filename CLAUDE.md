@@ -89,8 +89,8 @@ sizes are held in pixels so switching units doesn't drift; OK is disabled while 
 Save dialog (`Views/SaveWindow`, `SaveViewModel`, 2026-12-10), shown by Save (Ctrl+S, double-click) as in Cropper:
 titled "Save Cropped Picture" when there is a crop; a line of text on the image quality with a Change link to Settings
 (a change made there is kept even if the save is cancelled), name (a free one is suggested), save location (the last chosen
-folder is offered by path), "Go to next picture", and "Use these settings for the rest of this folder without
-asking again" (until another folder is opened; "Save options…", Ctrl+Shift+S, always shows the dialog). The
+folder is offered by path), "Go to next picture", and "Use these settings for the rest of this folder"
+(no dialog until another folder is opened; "Save options…", Ctrl+Shift+S, always shows the dialog). The
 choices are remembered in `AppSettings`. "Saved as ..." shows over the picture for 4 seconds. An unedited JPEG
 that already fits is re-saved only if that makes it 10% smaller (never for fine details), otherwise copied exactly.
 
@@ -107,8 +107,8 @@ Record of saved copies (`Core/History`, 2026-12-25): `saved-copies.json` next to
 (its latest copy, the edits, and the size and date of both files). `SavedCopiesStore.Find` returns nothing if the
 original has changed since; `SavedCopy.HasCopy` is false if the copy was deleted or moved (To do again, edits kept).
 Reopening a photo saved by hand brings back its edits and crop, without changing the crop carried to other photos.
-Saving it again suggests its earlier copy's name and replaces it without asking, if saving to the same folder;
-another name keeps both. Batch copies have null edits, and don't take over from a hand-made copy that still exists.
+Saving it again suggests its earlier copy's name and replaces it, if saving to the same folder;
+another name keeps both. Replacing is always confirmed first, even when the dialog is off for the folder (2026-12-27). Batch copies have null edits, and don't take over from a hand-made copy that still exists.
 A damaged file is set aside as `saved-copies-damaged.json`; failing to write the record never stops a save.
 
 Image quality (`Core/Settings/ImageQuality`, 2026-12-26) is a setting, no longer asked on every save or batch:
@@ -169,20 +169,21 @@ every message". The mockup is the reference for layout and wording; these notes 
   Settings and Help on the right. Previous/Next move to the bottom bar.
 - **Photo list:** one short row per photo, status icon + file name only (no thumbnails, sizes, filters or key;
   users work top to bottom). Icons, each with a tooltip: To do = hollow grey circle; Showing now = accent circle
-  with ▶ on a raised, bold row; Done = green circle with ✓. Header: folder name, "462 photos · 12 copies saved".
+  with ▶ on a raised, bold row; Done = green circle with ✓. Header: folder name, "462 photos · 12 processed".
   "Drop photos or a folder here" box below the list.
 - **Tip bar** above the photo ("Drag across the photo to keep just part of it…"), shown until "Got it" is
   clicked (remembered in settings).
-- **Line above the photo:** "IMG_2041.jpg / Original: 4032 × 3024 · 3.1 MB → Your copy: 800 × 600 · about 110 KB"
+- **Line above the photo:** "Original: 4032 × 3024 · 3.1 MB → Your copy: 800 × 600 · about 110 KB" in bold, always the
+  top line, with the file name below the original (2026-12-27; the mockup has the name on top),
   plus a second line saying why, with a **Change** link (opens Settings). Every version is on the third mockup screen: made smaller, already fits (never enlarged), Best
   quality, unedited JPEG copied exactly, HEIC saved as JPEG, animated GIF loses frames (warning), very small crop
   (warning below 500 px on the longest side; check eBay's current minimum first), Done photo (View copy, Show in
   folder), "working out size…", and can't be opened. The file size is estimated by encoding in the background
   after each edit (debounced, cancellable; test the estimate against real saves). Badge: "Quick to upload", or
   "Large file: may be slow to upload" for big full-size copies.
-- **Crop frame look:** outside dimmed, rule-of-thirds grid, corner and edge handles, "Keeping 2117 × 1588 px"
+- **Crop frame look:** outside dimmed, rule-of-thirds grid, corner and edge handles, "Crop 2117 × 1588 px" (was "Keeping …" in the mockup)
   label on the photo.
-- **Bottom bar:** "Copies go to Pictures › FitToList Photos" + Change; Previous, "Photo 4 of 462", Next;
+- **Bottom bar:** "Processed photos go to Pictures › FitToList Photos" + Change; Previous, "Photo 4 of 462", Next;
   Fit / Actual size.
 - **First-start screen** only when no folder is open: the first run, or when the last folder can't be found
   (then say why: "Couldn't find Camera Roll. It may be on a drive that isn't plugged in."). An empty folder shows

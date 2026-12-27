@@ -188,9 +188,11 @@ public partial class SaveViewModel : ObservableObject
         }
 
         var path = DestinationPath;
-        if (!ReplacesEarlierCopy && File.Exists(path) && !_dialogs.Confirm(
+        if (File.Exists(path) && !_dialogs.Confirm(
                 "Replace picture?",
-                $"There is already a picture named {Path.GetFileName(path)} in this folder.\n\nIf you continue, it will be replaced."))
+                ReplacesEarlierCopy
+                    ? $"You already saved a copy of this photo as {Path.GetFileName(path)}.\n\nIf you continue, it will be replaced. Your original is not changed."
+                    : $"There is already a picture named {Path.GetFileName(path)} in this folder.\n\nIf you continue, it will be replaced."))
         {
             return;
         }

@@ -58,7 +58,7 @@ public partial class MainViewModel : ObservableObject
 
     public string WindowTitle => FolderName is { } name ? $"Fit To List — {name}" : "Fit To List";
 
-    /// <summary>E.g. "462 photos · 12 copies saved"; null while no folder is open.</summary>
+    /// <summary>E.g. "462 photos · 12 processed"; null while no folder is open.</summary>
     [ObservableProperty]
     private string? _photoCounts;
 
@@ -138,7 +138,7 @@ public partial class MainViewModel : ObservableObject
             }
 
             var (width, height) = EditedPixelSize();
-            return $"Keeping {width} × {height} px";
+            return $"Crop {width} × {height} px";
         }
     }
 
@@ -216,7 +216,7 @@ public partial class MainViewModel : ObservableObject
                 ? $"a {OutputFolderResolver.ProcessedSubfolderName} folder inside your photos' folder"
                 : FolderText.NameWithParent(_outputResolver.Preferred(_settings, sourceFolder: ""));
             var size = _settings.ImageQuality.KeepsFullSize() ? "at full size" : "sized for websites and email";
-            return $"Copies go to {folder}, {size}.";
+            return $"Processed photos go to {folder}, {size}.";
         }
     }
 
@@ -529,8 +529,7 @@ public partial class MainViewModel : ObservableObject
         return copies switch
         {
             0 => photos,
-            1 => $"{photos} · 1 copy saved",
-            _ => $"{photos} · {copies} copies saved",
+            _ => $"{photos} · {copies} processed",
         };
     }
 
@@ -625,7 +624,7 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// Whether the user asked to save the rest of this folder without the dialog. Lasts until another
-    /// folder is opened; "Save options…" shows the dialog regardless.
+    /// folder is opened; "Save options…" shows the dialog regardless. Replacing an earlier copy is still confirmed.
     /// </summary>
     private bool _saveWithoutAsking;
 
@@ -638,7 +637,7 @@ public partial class MainViewModel : ObservableObject
     private async Task SaveCurrentAsync(bool ask)
     {
         var photo = CurrentPhoto!;
-        if ((ask ? AskHowToSave(photo) : PathWithoutAsking(photo)) is not { } destination)
+        if ((ask ? AskHowToSave(photo) : PathWithoutDialog(photo)) is not { } destination)
         {
             return;
         }
@@ -756,16 +755,26 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Where to save without asking: over the photo's earlier copy if it is in the same folder,
-    /// otherwise the photo's own name, numbered if it is taken.
+    /// Where to save without the dialog: over the photo's earlier copy if it is in the same folder and the
+    /// user agrees, otherwise the photo's own name, numbered if it is taken.
     /// </summary>
-    private string PathWithoutAsking(PhotoItem photo)
+    /// <returns>Null if the user doesn't want the earlier copy replaced.</returns>
+    private string? PathWithoutDialog(PhotoItem photo)
     {
         var folder = _outputResolver.Preferred(_settings, Path.GetDirectoryName(photo.FullPath)!);
-        return _copies.FindReplaceableCopy(photo.FullPath) is { } earlier
-            && OutputFileNames.IsSameFolder(Path.GetDirectoryName(earlier)!, folder)
-                ? earlier
-                : Path.Combine(folder, OutputFileNames.FirstFree(folder, PhotoFolder.OutputFileName(photo.FullPath)));
+        if (_copies.FindReplaceableCopy(photo.FullPath) is not { } earlier
+            || !OutputFileNames.IsSameFolder(Path.GetDirectoryName(earlier)!, folder))
+        {
+            return Path.Combine(folder, OutputFileNames.FirstFree(folder, PhotoFolder.OutputFileName(photo.FullPath)));
+        }
+
+        return _dialogs.Confirm(
+            "Replace picture?",
+            $"You already saved a copy of this photo as {Path.GetFileName(earlier)}.\n\n"
+                + "If you continue, it will be replaced. Your original is not changed.\n\n"
+                + "To keep both, click Cancel, then click the arrow beside Save copy and enter a different name.")
+            ? earlier
+            : null;
     }
 
     /// <summary>
@@ -836,7 +845,7 @@ public partial class MainViewModel : ObservableObject
 
     private bool HasOutputFolder() => OutputFolder is not null;
 
-    /// <summary>The Change link beside "Copies go to".</summary>
+    /// <summary>The Change link beside "Processed photos go to".</summary>
     [RelayCommand(CanExecute = nameof(HasOutputFolder))]
     private void ChangeOutputFolder()
     {

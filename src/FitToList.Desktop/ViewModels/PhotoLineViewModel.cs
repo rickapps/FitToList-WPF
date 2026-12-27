@@ -44,6 +44,7 @@ public partial class PhotoLineViewModel(IImageProcessor processor, SavedCopiesSt
     [ObservableProperty]
     private string? _copy;
 
+    /// <summary>The line below: why the copy is that size, or where it was saved.</summary>
     [ObservableProperty]
     private string? _reason;
 

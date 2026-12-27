@@ -43,11 +43,11 @@
         <StackPanel Style="{StaticResource Section}" IsEnabled="{Binding UsesMaxSize}">
             <TextBlock Style="{StaticResource Heading}" Text="Reduce pictures larger than" />
             <StackPanel Orientation="Horizontal">
-                <TextBox Width="70" Text="{Binding MaxWidthText, UpdateSourceTrigger=PropertyChanged}"
+                <TextBox Width="110" Text="{Binding MaxWidthText, UpdateSourceTrigger=PropertyChanged}"
                          VerticalContentAlignment="Center"
                          AutomationProperties.Name="Maximum width" />
                 <TextBlock Text="×" Margin="6,0" VerticalAlignment="Center" />
-                <TextBox Width="70" Text="{Binding MaxHeightText, UpdateSourceTrigger=PropertyChanged}"
+                <TextBox Width="110" Text="{Binding MaxHeightText, UpdateSourceTrigger=PropertyChanged}"
                          VerticalContentAlignment="Center"
                          AutomationProperties.Name="Maximum height" />
                 <ComboBox Margin="6,0,0,0" MinWidth="100"

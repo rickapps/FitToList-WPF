@@ -58,8 +58,8 @@
 
         <CheckBox Content="Go to next picture" IsChecked="{Binding GoToNextPicture}" Margin="0,0,0,8" />
         <CheckBox IsChecked="{Binding UseForFolder}" Margin="0,0,0,16"
-                  AutomationProperties.Name="Use these settings for the rest of this folder without asking again">
-            <TextBlock Text="Use these settings for the rest of this folder without asking again" TextWrapping="Wrap" />
+                  AutomationProperties.Name="Use these settings for the rest of this folder">
+            <TextBlock Text="Use these settings for the rest of this folder" TextWrapping="Wrap" />
         </CheckBox>
 
         <TextBlock Style="{StaticResource Note}" Foreground="Firebrick" Margin="0,0,0,12"
