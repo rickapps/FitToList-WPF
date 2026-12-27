@@ -81,14 +81,12 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(PreviousCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveOptionsCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ChangeCopyCommand))]
     private PhotoItem? _currentPhoto;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CropLabel))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveOptionsCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ChangeCopyCommand))]
     [NotifyCanExecuteChangedFor(nameof(RotateLeftCommand))]
     [NotifyCanExecuteChangedFor(nameof(RotateRightCommand))]
     [NotifyCanExecuteChangedFor(nameof(MirrorCommand))]
@@ -182,7 +180,6 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveOptionsCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ChangeCopyCommand))]
     [NotifyCanExecuteChangedFor(nameof(BatchResizeCommand))]
     private bool _isBusy;
 
@@ -218,12 +215,7 @@ public partial class MainViewModel : ObservableObject
             var folder = _settings.OutputFolderKind == OutputFolderKind.ProcessedSubfolder
                 ? $"a {OutputFolderResolver.ProcessedSubfolderName} folder inside your photos' folder"
                 : FolderText.NameWithParent(_outputResolver.Preferred(_settings, sourceFolder: ""));
-            var size = _settings.Purpose switch
-            {
-                PicturePurpose.Email => "sized for email",
-                PicturePurpose.Best => "at full size",
-                _ => "sized for the web",
-            };
+            var size = _settings.ImageQuality.KeepsFullSize() ? "at full size" : "sized for websites and email";
             return $"Copies go to {folder}, {size}.";
         }
     }
@@ -456,7 +448,7 @@ public partial class MainViewModel : ObservableObject
             edits,
             CopyRequest(photo, PhotoFolder.OutputFileName(photo.FullPath), edits),
             (estimate, failed) => CopyDescription.Describe(
-                photo.Name, width, height, settings.Purpose, settings.MaxWidth, settings.MaxHeight, estimate, failed));
+                photo.Name, width, height, settings.ImageQuality, settings.MaxWidth, settings.MaxHeight, estimate, failed));
     }
 
     partial void OnRotationDegreesChanged(double value) => UpdatePhotoLine();
@@ -720,15 +712,15 @@ public partial class MainViewModel : ObservableObject
 
     private ProcessRequest CopyRequest(PhotoItem photo, string destination, PhotoEdits edits)
     {
-        bool fullSize = _settings.Purpose.KeepsFullSize();
+        bool fullSize = _settings.ImageQuality.KeepsFullSize();
         return new ProcessRequest(
             photo.FullPath,
             destination,
             edits.ToOperations(),
             fullSize ? null : _settings.MaxWidth,
             fullSize ? null : _settings.MaxHeight,
-            _settings.Purpose.JpegQuality(),
-            _settings.Purpose.AllowsRecompression());
+            _settings.ImageQuality.JpegQuality(),
+            _settings.ImageQuality.AllowsRecompression());
     }
 
     /// <summary>Shows the save dialog and remembers its choices.</summary>
@@ -748,6 +740,11 @@ public partial class MainViewModel : ObservableObject
             _dialogs);
         if (!_dialogs.EditSave(dialog))
         {
+            if (dialog.Settings != _settings)
+            {
+                ApplySettings(dialog.Settings);
+            }
+
             return null;
         }
 
@@ -823,30 +820,18 @@ public partial class MainViewModel : ObservableObject
     private void OpenSettings()
     {
         var editor = new SettingsViewModel(_settings);
-        if (!_dialogs.EditSettings(editor))
+        if (_dialogs.EditSettings(editor))
         {
-            return;
+            ApplySettings(editor.ToSettings());
         }
+    }
 
-        _settings = editor.ToSettings();
+    private void ApplySettings(AppSettings settings)
+    {
+        _settings = settings;
         _settingsStore.Save(_settings);
         OnPropertyChanged(nameof(WelcomeCopiesText));
         UpdatePhotoLine();
-    }
-
-    private bool CanChangeCopy() => CanSave();
-
-    /// <summary>The Change link above the photo: the maximum size, or for Best quality (which has none) the save options.</summary>
-    [RelayCommand(CanExecute = nameof(CanChangeCopy))]
-    private Task ChangeCopyAsync()
-    {
-        if (_settings.Purpose.KeepsFullSize())
-        {
-            return SaveOptionsAsync();
-        }
-
-        OpenSettings();
-        return Task.CompletedTask;
     }
 
     private bool HasOutputFolder() => OutputFolder is not null;

@@ -40,10 +40,12 @@ public partial class BatchViewModel : ObservableObject
         _processor = processor;
         _dialogs = dialogs;
 
+        var name = FolderText.Name(sourceFolder);
         Intro = files.Count == 1
-            ? $"Saves a smaller copy of the picture in {sourceFolder}. Your original will not be changed."
-            : $"Saves a smaller copy of all {files.Count} pictures in {sourceFolder}. Your originals will not be changed.";
-        _purpose = settings.BatchPurpose;
+            ? $"Saves a smaller copy of the picture in {name}, suitable for use with email or the web. "
+                + "It keeps its shape, and your original will not be changed. The copy goes in the folder you choose below."
+            : $"Saves smaller copies of all {files.Count} pictures in {name}, suitable for use with email or the web. "
+                + "Pictures keep their shape, and your originals will not be changed. The copies go in the folder you choose below.";
         SaveIn = new OutputFolderViewModel(settings, sourceFolder, folders, dialogs);
         SaveIn.Changed += (_, _) => FolderChanged();
         _matches = CountMatches();
@@ -66,14 +68,8 @@ public partial class BatchViewModel : ObservableObject
 
     // ---- Before starting ----
 
+    /// <summary>What it does, as in the legacy app. There is no choice of quality: a batch always reduces.</summary>
     public string Intro { get; }
-
-    /// <summary>Without Best, which keeps full size: a batch would do little more than copy the files.</summary>
-    public IReadOnlyList<Choice<PicturePurpose>> PurposeOptions { get; } =
-        PurposeChoices.All.Where(c => !c.Value.KeepsFullSize()).ToList();
-
-    [ObservableProperty]
-    private PicturePurpose _purpose;
 
     public string MaxSize =>
         $"{SizeText.Size(Settings.MaxWidth, Settings.MaxHeight, Settings.Units)} {Settings.Units.ToString().ToLowerInvariant()}";
@@ -85,7 +81,7 @@ public partial class BatchViewModel : ObservableObject
     [RelayCommand]
     private void ChangeSize()
     {
-        var editor = new SettingsViewModel(Settings);
+        var editor = new SettingsViewModel(Settings, sizeOnly: true);
         if (_dialogs.EditSettings(editor))
         {
             Settings = editor.ToSettings();
@@ -161,7 +157,7 @@ public partial class BatchViewModel : ObservableObject
         }
 
         var folder = SaveIn.Folder!;
-        Settings = SaveIn.ApplyTo(Settings) with { BatchPurpose = Purpose };
+        Settings = SaveIn.ApplyTo(Settings);
         Stage = BatchStage.Running;
 
         var progress = new Progress<BatchProgress>(p =>
@@ -175,7 +171,7 @@ public partial class BatchViewModel : ObservableObject
         });
 
         var result = await _processor.RunAsync(
-            _files, folder, Settings.MaxWidth, Settings.MaxHeight, Purpose, Existing, progress, _stop.Token);
+            _files, folder, Settings.MaxWidth, Settings.MaxHeight, Existing, progress, _stop.Token);
         ShowResult(result, folder);
     }
 

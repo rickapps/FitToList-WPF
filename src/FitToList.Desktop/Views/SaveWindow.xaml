@@ -38,12 +38,13 @@
 
     <StackPanel Margin="16">
         <StackPanel Style="{StaticResource Section}">
-            <TextBlock Style="{StaticResource Heading}" Text="This picture is for" />
-            <ComboBox ItemsSource="{Binding PurposeOptions}"
-                      DisplayMemberPath="Text" SelectedValuePath="Value"
-                      SelectedValue="{Binding Purpose}"
-                      AutomationProperties.Name="This picture is for" />
-            <TextBlock Style="{StaticResource Note}" Text="{Binding SizeNote}" />
+            <TextBlock Style="{StaticResource Heading}" Text="Image quality" />
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Change" MinWidth="0"
+                        VerticalAlignment="Top" Margin="8,0,0,0" AutomationProperties.Name="Change image quality or maximum size"
+                        Command="{Binding ChangeSettingsCommand}" />
+                <TextBlock Text="{Binding QualityNote}" TextWrapping="Wrap" />
+            </DockPanel>
         </StackPanel>
 
         <StackPanel Style="{StaticResource Section}">

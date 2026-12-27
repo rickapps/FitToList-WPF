@@ -156,7 +156,7 @@ public sealed class BatchProcessorTests : IDisposable
         var processor = new FailingProcessor(new DirectoryNotFoundException());
         var batch = new BatchProcessor(processor, new OutputFolderResolver(canWrite: _ => false), _copies);
 
-        var result = await batch.RunAsync(["a.jpg", "b.jpg"], _output, 60, 60, PicturePurpose.Web);
+        var result = await batch.RunAsync(["a.jpg", "b.jpg"], _output, 60, 60);
 
         Assert.Equal(BatchEnd.FolderUnusable, result.End);
         Assert.Equal(1, processor.Calls);
@@ -169,7 +169,7 @@ public sealed class BatchProcessorTests : IDisposable
         var processor = new FailingProcessor(new IOException("full", unchecked((int)0x80070070)));
         var batch = new BatchProcessor(processor, new OutputFolderResolver(canWrite: _ => true), _copies);
 
-        var result = await batch.RunAsync(["a.jpg", "b.jpg"], _output, 60, 60, PicturePurpose.Web);
+        var result = await batch.RunAsync(["a.jpg", "b.jpg"], _output, 60, 60);
 
         Assert.Equal(BatchEnd.DiskFull, result.End);
         Assert.Equal(1, processor.Calls);
@@ -182,7 +182,7 @@ public sealed class BatchProcessorTests : IDisposable
         IProgress<BatchProgress>? progress = null,
         CancellationToken stop = default) =>
         new BatchProcessor(new MagickImageProcessor(), new OutputFolderResolver(), _copies)
-            .RunAsync(files, output ?? _output, 60, 60, PicturePurpose.Web, existing, progress, stop);
+            .RunAsync(files, output ?? _output, 60, 60, existing, progress, stop);
 
     private IEnumerable<string?> OutputNames() => PhotoFolder.EnumerateImages(_output).Select(Path.GetFileName);
 

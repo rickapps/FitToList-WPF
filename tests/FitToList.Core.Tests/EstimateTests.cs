@@ -15,13 +15,13 @@ public sealed class EstimateTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Theory]
-    [InlineData("a.jpg", 100, PicturePurpose.Web, false)] // made smaller
-    [InlineData("a.jpg", 100, PicturePurpose.Best, false)] // copied exactly
-    [InlineData("a.jpg", 100, PicturePurpose.Best, true)]
-    [InlineData("small.jpg", 100, PicturePurpose.Email, false)] // re-saved smaller
-    [InlineData("small.jpg", 75, PicturePurpose.Email, false)] // copied exactly
-    [InlineData("small.png", 100, PicturePurpose.Web, true)]
-    public async Task MatchesWhatIsSaved(string name, int quality, PicturePurpose purpose, bool edited)
+    [InlineData("a.jpg", 100, ImageQuality.Websites, false)] // made smaller
+    [InlineData("a.jpg", 100, ImageQuality.FineDetails, false)] // copied exactly
+    [InlineData("a.jpg", 100, ImageQuality.FineDetails, true)]
+    [InlineData("small.jpg", 100, ImageQuality.Websites, false)] // re-saved smaller
+    [InlineData("small.jpg", 85, ImageQuality.Websites, false)] // copied exactly
+    [InlineData("small.png", 100, ImageQuality.Websites, true)]
+    public async Task MatchesWhatIsSaved(string name, int quality, ImageQuality imageQuality, bool edited)
     {
         var source = Path.Combine(_folder, name);
         uint size = name.StartsWith("small") ? 60u : 200u;
@@ -32,10 +32,10 @@ public sealed class EstimateTests : IDisposable
         }
 
         var output = Path.Combine(_folder, "out", "copy" + Path.GetExtension(name));
-        int? limit = purpose.KeepsFullSize() ? null : 100;
+        int? limit = imageQuality.KeepsFullSize() ? null : 100;
         var request = new ProcessRequest(
             source, output, edited ? [new RotateOperation(90)] : [], limit, limit,
-            purpose.JpegQuality(), purpose.AllowsRecompression());
+            imageQuality.JpegQuality(), imageQuality.AllowsRecompression());
 
         var estimate = await _processor.EstimateAsync(request);
         Assert.False(Directory.Exists(Path.Combine(_folder, "out"))); // nothing written

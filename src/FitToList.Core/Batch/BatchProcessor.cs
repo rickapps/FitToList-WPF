@@ -39,8 +39,8 @@ public sealed record BatchResult(
     int Saved, int Skipped, int Total, IReadOnlyList<BatchFailure> Failures, BatchEnd End);
 
 /// <summary>
-/// Resizes a whole folder unattended (replaces CBulkProcess). Always reduces to the maximum size; the
-/// purpose only sets the quality. Originals are never changed: in their own folder every copy gets a
+/// Resizes a whole folder unattended (replaces CBulkProcess). Always reduces to the maximum size, as
+/// <see cref="ImageQuality.Websites"/>, whatever the setting for single saves. Originals are never changed: in their own folder every copy gets a
 /// free name, whatever <see cref="ExistingPicture"/> says.
 /// </summary>
 public sealed class BatchProcessor(
@@ -55,7 +55,6 @@ public sealed class BatchProcessor(
         string outputFolder,
         int maxWidth,
         int maxHeight,
-        PicturePurpose purpose,
         ExistingPicture existing = ExistingPicture.KeepBoth,
         IProgress<BatchProgress>? progress = null,
         CancellationToken stop = default)
@@ -63,7 +62,7 @@ public sealed class BatchProcessor(
         try
         {
             return await RunCoreAsync(
-                files, outputFolder, maxWidth, maxHeight, purpose, existing, progress, stop).ConfigureAwait(false);
+                files, outputFolder, maxWidth, maxHeight, existing, progress, stop).ConfigureAwait(false);
         }
         finally
         {
@@ -76,7 +75,6 @@ public sealed class BatchProcessor(
         string outputFolder,
         int maxWidth,
         int maxHeight,
-        PicturePurpose purpose,
         ExistingPicture existing,
         IProgress<BatchProgress>? progress,
         CancellationToken stop)
@@ -120,8 +118,8 @@ public sealed class BatchProcessor(
                 Operations: [],
                 maxWidth,
                 maxHeight,
-                purpose.JpegQuality(),
-                purpose.AllowsRecompression());
+                ImageQuality.Websites.JpegQuality(),
+                ImageQuality.Websites.AllowsRecompression());
 
             var originalStamp = FileStamp.Of(file);
             try

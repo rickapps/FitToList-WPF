@@ -7,8 +7,8 @@ using FitToList.Core.Units;
 namespace FitToList.Desktop.ViewModels;
 
 /// <summary>
-/// The Settings dialog: the maximum size and the units it is shown in. (Where pictures are saved and what
-/// they are for is asked by the save dialog.) Sizes are kept in pixels; the text boxes show them in the
+/// The Settings dialog: the image quality, the maximum size and the units it is shown in. (Where pictures are
+/// saved is asked by the save dialog.) Sizes are kept in pixels; the text boxes show them in the
 /// chosen units, so switching units back and forth doesn't change the size by rounding.
 /// </summary>
 public partial class SettingsViewModel : ObservableObject
@@ -18,14 +18,37 @@ public partial class SettingsViewModel : ObservableObject
     private int _heightPixels;
     private bool _updatingText;
 
-    public SettingsViewModel(AppSettings settings)
+    /// <param name="sizeOnly">Leave out the image quality, for a batch, which doesn't use it.</param>
+    public SettingsViewModel(AppSettings settings, bool sizeOnly = false)
     {
         _original = settings;
+        ShowsQuality = !sizeOnly;
+        _isFineDetails = settings.ImageQuality == ImageQuality.FineDetails;
         _widthPixels = settings.MaxWidth;
         _heightPixels = settings.MaxHeight;
         _units = settings.Units;
         RefreshSizeText();
     }
+
+    public string Title => ShowsQuality ? "Settings" : "Maximum Size";
+
+    public bool ShowsQuality { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsForWebsites))]
+    [NotifyPropertyChangedFor(nameof(UsesMaxSize))]
+    [NotifyPropertyChangedFor(nameof(Error))]
+    [NotifyCanExecuteChangedFor(nameof(AcceptCommand))]
+    private bool _isFineDetails;
+
+    public bool IsForWebsites
+    {
+        get => !IsFineDetails;
+        set => IsFineDetails = !value;
+    }
+
+    /// <summary>Pictures that show fine details are kept at full size, so the maximum size can't be changed then.</summary>
+    public bool UsesMaxSize => !ShowsQuality || !IsFineDetails;
 
     public IReadOnlyList<Choice<MeasurementUnit>> UnitChoices { get; } =
     [
@@ -54,7 +77,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         get
         {
-            var swap = Error is null ? SizeText.SwapNote(_widthPixels, _heightPixels, Units) : "";
+            var swap = SizeError is null ? SizeText.SwapNote(_widthPixels, _heightPixels, Units) : "";
             return Units == MeasurementUnit.Pixels
                 ? swap
                 : (swap + "\nInches and centimeters are converted at 96 pixels per inch, the usual size on screen.").TrimStart();
@@ -62,7 +85,9 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     /// <summary>Why the settings can't be accepted yet, or null if they can.</summary>
-    public string? Error
+    public string? Error => UsesMaxSize ? SizeError : null;
+
+    private string? SizeError
     {
         get
         {
@@ -131,6 +156,11 @@ public partial class SettingsViewModel : ObservableObject
     private void RestoreDefaults()
     {
         var defaults = new AppSettings();
+        if (ShowsQuality)
+        {
+            IsFineDetails = defaults.ImageQuality == ImageQuality.FineDetails;
+        }
+
         _widthPixels = defaults.MaxWidth;
         _heightPixels = defaults.MaxHeight;
         Units = defaults.Units;
@@ -146,10 +176,17 @@ public partial class SettingsViewModel : ObservableObject
     public event EventHandler? Accepted;
 
     /// <summary>The settings as edited.</summary>
-    public AppSettings ToSettings() => _original with
+    public AppSettings ToSettings()
     {
-        MaxWidth = _widthPixels,
-        MaxHeight = _heightPixels,
-        Units = Units,
-    };
+        var settings = _original with
+        {
+            ImageQuality = IsFineDetails ? ImageQuality.FineDetails : ImageQuality.Websites,
+            Units = Units,
+        };
+
+        // A size left half typed before choosing fine details isn't an error, but mustn't be kept.
+        return SizeError is null
+            ? settings with { MaxWidth = _widthPixels, MaxHeight = _heightPixels }
+            : settings;
+    }
 }

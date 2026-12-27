@@ -77,7 +77,7 @@
                     <DockPanel HorizontalAlignment="Left" Margin="0,2,0,0">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="4,0,0,0">
                             <Button Content="Change" FontSize="12"
-                                    Command="{Binding DataContext.ChangeCopyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                    Command="{Binding DataContext.OpenSettingsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource LinkButton}">
                                         <Style.Triggers>

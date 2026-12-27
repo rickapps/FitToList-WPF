@@ -35,11 +35,8 @@ public sealed record AppSettings
     /// </summary>
     public string? CustomOutputFolder { get; init; }
 
-    /// <summary>What the last saved picture was for; decides its quality and whether it is reduced (old key: Resize).</summary>
-    public PicturePurpose Purpose { get; init; } = PicturePurpose.Web;
-
-    /// <summary>What the last batch was for. Never Best: a batch always reduces.</summary>
-    public PicturePurpose BatchPurpose { get; init; } = PicturePurpose.Web;
+    /// <summary>What copies are optimized for; decides their quality and whether they are reduced (old key: Resize).</summary>
+    public ImageQuality ImageQuality { get; init; } = ImageQuality.Websites;
 
     /// <summary>Move to the next photo after saving.</summary>
     public bool GoToNextPicture { get; init; } = true;
@@ -53,10 +50,10 @@ public sealed record AppSettings
     /// <summary>Largest maximum width or height the settings allow, in pixels.</summary>
     public const int MaxSizeLimit = 20000;
 
-    /// <summary>Maximum size in pixels. Orientation-agnostic: 800 × 600 also allows 600 × 800.</summary>
-    public int MaxWidth { get; init; } = 800;
+    /// <summary>Maximum size in pixels. Orientation-agnostic: 1600 × 1200 also allows 1200 × 1600.</summary>
+    public int MaxWidth { get; init; } = 1600;
 
-    public int MaxHeight { get; init; } = 600;
+    public int MaxHeight { get; init; } = 1200;
 
     /// <summary>Units shown in the UI; sizes are always stored in pixels (old key: Units).</summary>
     public MeasurementUnit Units { get; init; } = MeasurementUnit.Pixels;

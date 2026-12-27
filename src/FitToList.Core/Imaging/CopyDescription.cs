@@ -32,13 +32,13 @@ public sealed record CopyDescription(string Size, string Reason, string? Warning
         string originalName,
         int width,
         int height,
-        PicturePurpose purpose,
+        ImageQuality quality,
         int maxWidth,
         int maxHeight,
         CopyEstimate? estimate,
         bool failed = false)
     {
-        bool fullSize = purpose.KeepsFullSize();
+        bool fullSize = quality.KeepsFullSize();
         var (copyWidth, copyHeight) = fullSize
             ? (width, height)
             : ResizeCalculator.FitWithin(width, height, maxWidth, maxHeight);
@@ -57,11 +57,11 @@ public sealed record CopyDescription(string Size, string Reason, string? Warning
 
         var reason = (estimate?.CopiedUnchanged == true, fullSize) switch
         {
-            (true, true) => "Full size, best quality: exactly the same as the original",
+            (true, true) => "Full size, for fine details: exactly the same as the original",
             (true, false) => "Already fits: the copy will be exactly the same as the original",
-            (false, true) => "Full size, best quality: not made smaller",
+            (false, true) => "Full size, for fine details: not made smaller",
             _ when (copyWidth, copyHeight) != (width, height) =>
-                $"Made smaller to fit {limit} for {(purpose == PicturePurpose.Email ? "email" : "the web")}",
+                $"Made smaller to fit {limit} for the web",
             _ => $"Already fits within {limit}, so it is kept at this size",
         };
 

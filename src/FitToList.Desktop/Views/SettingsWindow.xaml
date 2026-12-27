@@ -6,7 +6,7 @@
         xmlns:vm="clr-namespace:FitToList.Desktop.ViewModels"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
-        Title="Settings"
+        Title="{Binding Title, Mode=OneTime}"
         Width="460" SizeToContent="Height"
         ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">
@@ -30,7 +30,17 @@
     </Window.Resources>
 
     <StackPanel Margin="16">
-        <StackPanel Style="{StaticResource Section}">
+        <StackPanel Style="{StaticResource Section}"
+                    Visibility="{Binding ShowsQuality, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Style="{StaticResource Heading}" Text="Image quality" />
+            <RadioButton Content="Optimize for websites and email" IsChecked="{Binding IsForWebsites}" />
+            <TextBlock Style="{StaticResource Note}" Margin="28,0,0,8"
+                       Text="Smaller files that upload quickly. Large pictures are reduced to the size below." />
+            <RadioButton Content="Optimize to show fine details" IsChecked="{Binding IsFineDetails}" />
+            <TextBlock Style="{StaticResource Note}" Margin="28,0,0,0" Text="Full size, with larger files." />
+        </StackPanel>
+
+        <StackPanel Style="{StaticResource Section}" IsEnabled="{Binding UsesMaxSize}">
             <TextBlock Style="{StaticResource Heading}" Text="Reduce pictures larger than" />
             <StackPanel Orientation="Horizontal">
                 <TextBox Width="70" Text="{Binding MaxWidthText, UpdateSourceTrigger=PropertyChanged}"
@@ -47,8 +57,6 @@
                           AutomationProperties.Name="Units" />
             </StackPanel>
             <TextBlock Style="{StaticResource Note}" Text="{Binding SizeNote}" />
-            <TextBlock Style="{StaticResource Note}"
-                       Text="Pictures saved as &quot;Best quality&quot; are kept at full size." />
         </StackPanel>
 
         <TextBlock Text="{Binding Error}" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,0,0,8">

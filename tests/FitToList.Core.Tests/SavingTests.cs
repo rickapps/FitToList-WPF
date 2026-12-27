@@ -19,7 +19,7 @@ public sealed class SavingTests : IDisposable
     {
         var source = WritePhoto("a.jpg", quality: 100);
 
-        var (result, output) = await SaveAsync(source, PicturePurpose.Email);
+        var (result, output) = await SaveAsync(source, ImageQuality.Websites);
 
         Assert.False(result.CopiedUnchanged);
         Assert.True(new FileInfo(output).Length <= new FileInfo(source).Length * 0.9);
@@ -28,20 +28,20 @@ public sealed class SavingTests : IDisposable
     [Fact]
     public async Task SmallPhoto_AlreadyAtThatQuality_IsCopiedExactly()
     {
-        var source = WritePhoto("a.jpg", PicturePurpose.Email.JpegQuality());
+        var source = WritePhoto("a.jpg", ImageQuality.Websites.JpegQuality());
 
-        var (result, output) = await SaveAsync(source, PicturePurpose.Email);
+        var (result, output) = await SaveAsync(source, ImageQuality.Websites);
 
         Assert.True(result.CopiedUnchanged);
         Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(output));
     }
 
     [Fact]
-    public async Task SmallPhoto_BestQuality_IsCopiedExactly()
+    public async Task SmallPhoto_FineDetails_IsCopiedExactly()
     {
         var source = WritePhoto("a.jpg", quality: 100);
 
-        var (_, output) = await SaveAsync(source, PicturePurpose.Best);
+        var (_, output) = await SaveAsync(source, ImageQuality.FineDetails);
 
         Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(output));
     }
@@ -51,7 +51,7 @@ public sealed class SavingTests : IDisposable
     {
         var source = WritePhoto("a.jpg", quality: 80, Orientation.RightTop);
 
-        var (result, _) = await SaveAsync(source, PicturePurpose.Best);
+        var (result, _) = await SaveAsync(source, ImageQuality.FineDetails);
 
         Assert.Equal((90, 120), (result.Width, result.Height));
     }
@@ -68,11 +68,11 @@ public sealed class SavingTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(source));
     }
 
-    private async Task<(ProcessResult, string Output)> SaveAsync(string source, PicturePurpose purpose)
+    private async Task<(ProcessResult, string Output)> SaveAsync(string source, ImageQuality imageQuality)
     {
         var output = Path.Combine(_folder, "out", "copy.jpg");
         var result = await _processor.ProcessAsync(new ProcessRequest(
-            source, output, [], 800, 600, purpose.JpegQuality(), purpose.AllowsRecompression()));
+            source, output, [], 800, 600, imageQuality.JpegQuality(), imageQuality.AllowsRecompression()));
         return (result, output);
     }
 

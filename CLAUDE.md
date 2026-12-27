@@ -83,20 +83,21 @@ main window shell (open folder / drag-drop / command line / last folder reopened
 next/prev, rotate 90°, mirror, flip), crop rectangle
 (`Controls/CropOverlay`: drag to draw/resize/move, click outside or Esc clears, double-click = save,
 crop size in pixels in the status bar), Settings dialog (`Views/SettingsWindow`, `SettingsViewModel`:
-only the max size in px/in/cm at 96 dpi, Restore defaults;
+image quality, see `ImageQuality` below, and the max size in px/in/cm at 96 dpi; Restore defaults;
 sizes are held in pixels so switching units doesn't drift; OK is disabled while a value is invalid).
 
 Save dialog (`Views/SaveWindow`, `SaveViewModel`, 2026-12-10), shown by Save (Ctrl+S, double-click) as in Cropper:
-titled "Save Cropped Picture" when there is a crop; what the picture is for (`PicturePurpose`: Email 75, Web 85,
-both reduced to the max size; Best 95, full size), name (a free one is suggested), save location (the last chosen
+titled "Save Cropped Picture" when there is a crop; a line of text on the image quality with a Change link to Settings
+(a change made there is kept even if the save is cancelled), name (a free one is suggested), save location (the last chosen
 folder is offered by path), "Go to next picture", and "Use these settings for the rest of this folder without
 asking again" (until another folder is opened; "Save options…", Ctrl+Shift+S, always shows the dialog). The
 choices are remembered in `AppSettings`. "Saved as ..." shows over the picture for 4 seconds. An unedited JPEG
-that already fits is re-saved only if that makes it 10% smaller (never for Best), otherwise copied exactly.
+that already fits is re-saved only if that makes it 10% smaller (never for fine details), otherwise copied exactly.
 
 Batch dialog (`Views/BatchWindow`, `BatchViewModel`, 2026-12-10), "Resize all…" on the toolbar: one window with three
 stages (setup, progress with Stop, results with a list of failures and plain reasons). Always reduces to the max
-size, so it offers only Email and Web (`AppSettings.BatchPurpose`). Matching names: keep both (default, not
+size at the `Websites` quality, whatever Settings says; the text at the top says so, as in Cropper, and Change shows
+only the max size. Matching names: keep both (default, not
 remembered), replace or skip; never asked in the originals' folder, where copies are always numbered. The output
 folder is tried out on Start, before any work, and there is no silent fallback to another folder. The batch ends
 early if the folder stops working or the disk is full (`BatchEnd`). "Save in" is shared with the save dialog
@@ -109,6 +110,12 @@ Reopening a photo saved by hand brings back its edits and crop, without changing
 Saving it again suggests its earlier copy's name and replaces it without asking, if saving to the same folder;
 another name keeps both. Batch copies have null edits, and don't take over from a hand-made copy that still exists.
 A damaged file is set aside as `saved-copies-damaged.json`; failing to write the record never stops a save.
+
+Image quality (`Core/Settings/ImageQuality`, 2026-12-26) is a setting, no longer asked on every save or batch:
+`Websites` ("Optimize for websites and email", JPEG 85, reduced to the max size, the default) or `FineDetails`
+("Optimize to show fine details", JPEG 95, full size). It replaced `PicturePurpose` (Email, Web, Best) under a new name in
+`settings.json`: an enum value that no longer exists makes the whole file unreadable, so never remove or rename one
+that may have been saved. The Change link above the photo always opens Settings.
 
 Main window redesign, first part (2026-12-25): Fluent theme (`ThemeMode="Light"` in App.xaml; window-level implicit
 styles need `BasedOn="{StaticResource {x:Type Button}}"` or they lose it), the toolbar (`Controls/CommandButton`,
@@ -167,13 +174,12 @@ every message". The mockup is the reference for layout and wording; these notes 
 - **Tip bar** above the photo ("Drag across the photo to keep just part of it…"), shown until "Got it" is
   clicked (remembered in settings).
 - **Line above the photo:** "IMG_2041.jpg / Original: 4032 × 3024 · 3.1 MB → Your copy: 800 × 600 · about 110 KB"
-  plus a second line saying why, with a **Change** link (max size; for Best quality it opens the save options
-  instead). Every version is on the third mockup screen: made smaller, already fits (never enlarged), Best
+  plus a second line saying why, with a **Change** link (opens Settings). Every version is on the third mockup screen: made smaller, already fits (never enlarged), Best
   quality, unedited JPEG copied exactly, HEIC saved as JPEG, animated GIF loses frames (warning), very small crop
   (warning below 500 px on the longest side; check eBay's current minimum first), Done photo (View copy, Show in
   folder), "working out size…", and can't be opened. The file size is estimated by encoding in the background
   after each edit (debounced, cancellable; test the estimate against real saves). Badge: "Quick to upload", or
-  "Large file: may be slow to upload" for big Best-quality copies.
+  "Large file: may be slow to upload" for big full-size copies.
 - **Crop frame look:** outside dimmed, rule-of-thirds grid, corner and edge handles, "Keeping 2117 × 1588 px"
   label on the photo.
 - **Bottom bar:** "Copies go to Pictures › FitToList Photos" + Change; Previous, "Photo 4 of 462", Next;
@@ -186,12 +192,10 @@ every message". The mockup is the reference for layout and wording; these notes 
   640 × 400 to about 960 × 600. When narrow, the toolbar drops words from the less-used buttons (tooltips
   instead) and then uses its overflow menu; the photo list can shrink to about 220 px. Open maximised on screens
   up to 1366 px wide.
-- **Open question:** with Change links for the folder and the size, Settings may end up almost empty. Decide
-  what stays there (or whether to drop it) once the redesign is in.
-
-- **Open question (come back to this):** whether the default maximum size of 800 × 600 (`AppSettings.MaxWidth`,
-  `MaxHeight`) is too small. eBay requires 500 px on the longest side and suggests 800-1600 (checked 2026-12-25), so
-  the default is at the low end. Weigh a larger one against file size and the "Quick to upload" limit (1 MB).
+- **Settings** stays on the toolbar (decided 2026-12-26): it holds the image quality and the maximum size.
+- **Default maximum size** is 1600 × 1200 (decided 2026-12-26, was 800 × 600), the top of the range eBay suggests. The
+  photos in `SampleImages` came out at 190-320 KB, well under the "Quick to upload" limit (1 MB). A TIFF stays a TIFF, so
+  it can be over 5 MB; the option to convert to JPEG (step 4) would fix that.
 - **Open question (come back to this):** when to clear entries from `saved-copies.json`; today nothing is ever removed.
   The owner's typical user is preparing items to sell online: they copy photos from the camera to the same folder
   each time, process and upload them, then delete the originals so the folder is ready for next time. They don't
@@ -204,7 +208,7 @@ every message". The mockup is the reference for layout and wording; these notes 
 1. ~~Record of saved copies~~: done 2026-12-25 (see Status). The Done icons, counts and View copy / Show in folder
    that use it come with step 2.
 2. ~~Main window redesign~~: all four parts built (2026-12-25 and 26, see Status). Fit / Actual size comes with zoom
-   (step 4), Help with step 5. Its open questions (Settings, default maximum size) are still to be decided.
+   (step 4), Help with step 5.
 3. **Straighten in the main window** (replaces the planned fine-rotate dialog): a slider under the photo; the
    crop frame stays still while the photo turns under it, around the frame's centre; grid inside the frame; the
    frame shrinks to avoid blank corners (on by default). Needs the crop stored as a centre point on the original

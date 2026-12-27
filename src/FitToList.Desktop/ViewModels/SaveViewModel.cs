@@ -10,11 +10,10 @@ namespace FitToList.Desktop.ViewModels;
 
 /// <summary>
 /// The dialog shown before a picture is saved (the legacy app's "Save Picture" / "Save Cropped Area"):
-/// what it is for, its name, where it goes and whether to move on afterwards.
+/// its name, where it goes and whether to move on afterwards.
 /// </summary>
 public partial class SaveViewModel : ObservableObject
 {
-    private readonly AppSettings _original;
     private readonly string _defaultName;
     private readonly string? _earlierCopy;
     private readonly int _width;
@@ -37,7 +36,7 @@ public partial class SaveViewModel : ObservableObject
         OutputFolderResolver folders,
         IDialogService dialogs)
     {
-        _original = settings;
+        Settings = settings;
         _defaultName = PhotoFolder.OutputFileName(sourcePath);
         _earlierCopy = earlierCopy;
         _width = width;
@@ -45,7 +44,6 @@ public partial class SaveViewModel : ObservableObject
         _dialogs = dialogs;
 
         Title = isCropped ? "Save Cropped Picture" : "Save Picture";
-        _purpose = settings.Purpose;
         _goToNextPicture = settings.GoToNextPicture;
         _useForFolder = useForFolder;
 
@@ -58,25 +56,37 @@ public partial class SaveViewModel : ObservableObject
 
     public string Title { get; }
 
-    public IReadOnlyList<Choice<PicturePurpose>> PurposeOptions => PurposeChoices.All;
+    /// <summary>Includes changes made with the Change link, which are kept even if the save is cancelled.</summary>
+    public AppSettings Settings { get; private set; }
 
     public OutputFolderViewModel SaveIn { get; }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SizeNote))]
-    private PicturePurpose _purpose;
+    [RelayCommand]
+    private void ChangeSettings()
+    {
+        var editor = new SettingsViewModel(Settings);
+        if (_dialogs.EditSettings(editor))
+        {
+            Settings = editor.ToSettings();
+            OnPropertyChanged(nameof(QualityNote));
+        }
+    }
 
-    /// <summary>What will happen to the picture's size.</summary>
-    public string SizeNote
+    /// <summary>What the picture is optimized for, and what will happen to its size.</summary>
+    public string QualityNote => Settings.ImageQuality.KeepsFullSize()
+        ? $"Optimized to show fine details. {SizeNote}"
+        : $"Optimized for websites and email. {SizeNote}";
+
+    private string SizeNote
     {
         get
         {
-            if (Purpose.KeepsFullSize())
+            if (Settings.ImageQuality.KeepsFullSize())
             {
                 return $"Will be kept at full size, {_width} × {_height}.";
             }
 
-            var (width, height) = ResizeCalculator.FitWithin(_width, _height, _original.MaxWidth, _original.MaxHeight);
+            var (width, height) = ResizeCalculator.FitWithin(_width, _height, Settings.MaxWidth, Settings.MaxHeight);
             return (width, height) == (_width, _height)
                 ? $"Already small enough. Will stay at {_width} × {_height}."
                 : $"Will be reduced from {_width} × {_height} to {width} × {height}.";
@@ -192,5 +202,5 @@ public partial class SaveViewModel : ObservableObject
 
     /// <summary>The settings to remember for the next save.</summary>
     public AppSettings ToSettings() =>
-        SaveIn.ApplyTo(_original) with { Purpose = Purpose, GoToNextPicture = GoToNextPicture };
+        SaveIn.ApplyTo(Settings) with { GoToNextPicture = GoToNextPicture };
 }
