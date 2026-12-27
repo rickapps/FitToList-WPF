@@ -44,6 +44,9 @@ public sealed record AppSettings
     /// <summary>Move to the next photo after saving.</summary>
     public bool GoToNextPicture { get; init; } = true;
 
+    /// <summary>Show the tip above the photo; false once the user has clicked "Got it".</summary>
+    public bool ShowTip { get; init; } = true;
+
     /// <summary>Smallest maximum width or height the settings allow, in pixels.</summary>
     public const int MinSizeLimit = 16;
 

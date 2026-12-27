@@ -16,6 +16,16 @@ public sealed class CommandButton : Button
     public static readonly DependencyProperty CornerRadiusProperty = DependencyProperty.Register(
         nameof(CornerRadius), typeof(CornerRadius), typeof(CommandButton), new PropertyMetadata(new CornerRadius(6)));
 
+    public static readonly DependencyProperty CanDropTextProperty = DependencyProperty.Register(
+        nameof(CanDropText), typeof(bool), typeof(CommandButton));
+
+    /// <summary>Whether the word is left out when the <see cref="CommandBar"/> is short of room. Its tooltip must then say it.</summary>
+    public bool CanDropText
+    {
+        get => (bool)GetValue(CanDropTextProperty);
+        set => SetValue(CanDropTextProperty, value);
+    }
+
     /// <summary>Drawn as lines on a 24 × 24 grid. Null for a word alone.</summary>
     public Geometry? Icon
     {
@@ -34,5 +44,21 @@ public sealed class CommandButton : Button
     {
         get => (CornerRadius)GetValue(CornerRadiusProperty);
         set => SetValue(CornerRadiusProperty, value);
+    }
+
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+
+        // The template has just shown or hidden the word. The tool bar moves buttons to and from its menu while it
+        // is measuring, so everything around the word has to be measured again at once, or it uses the old width.
+        if (CanDropText && (e.Property == CommandBar.IsCompactProperty || e.Property == ToolBar.IsOverflowItemProperty))
+        {
+            for (var element = GetTemplateChild("Label") as UIElement; element is not null;
+                 element = element == this ? null : VisualTreeHelper.GetParent(element) as UIElement)
+            {
+                element.InvalidateMeasure();
+            }
+        }
     }
 }

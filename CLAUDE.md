@@ -133,6 +133,13 @@ if none are left further down but some were skipped, the message is "2 photos st
 looked at again when the window comes to the front, for sellers who copy photos into the same folder each time. When
 Straighten exists, mention it on the first-start screen.
 
+Fourth and last part (2026-12-26): the tip bar (`AppSettings.ShowTip`, false after "Got it"; hidden when no photo is
+showing) and window-size behaviour. The toolbar sits in `Controls/CommandBar`: when it is too narrow for every word,
+buttons with `CanDropText="True"` (Mirror, Upside down, Start over, Settings) show only their icons, so their tooltips
+must start with the word; after that the "•••" menu takes over (words are back in the menu). The window opens at
+1200 × 760, since all the words need about 1110 px today, or maximised if the primary screen is up to 1366 effective px
+wide. The photo list gives up width, down to 220 px, to leave 740 px for the photo; a width the user drags is kept.
+
 Ran the app against `SampleImages` (2026-12-05): opening by command line, the file list, previews of
 every sample format (including all eight EXIF orientations and 400 dpi scans), the corrupt-file
 message and next/prev all work. Later the same day, driven through UI Automation, rotate left/right, mirror,
@@ -196,9 +203,8 @@ every message". The mockup is the reference for layout and wording; these notes 
 
 1. ~~Record of saved copies~~: done 2026-12-25 (see Status). The Done icons, counts and View copy / Show in folder
    that use it come with step 2.
-2. **Main window redesign** from the mockup (see above). Build and review it in steps: toolbar and photo list
-   first, then the line above the photo and the bottom bar then the first-start and empty-folder screens (all built 2026-12-25), then
-   the tip bar and window-size behaviour.
+2. ~~Main window redesign~~: all four parts built (2026-12-25 and 26, see Status). Fit / Actual size comes with zoom
+   (step 4), Help with step 5. Its open questions (Settings, default maximum size) are still to be decided.
 3. **Straighten in the main window** (replaces the planned fine-rotate dialog): a slider under the photo; the
    crop frame stays still while the photo turns under it, around the frame's centre; grid inside the frame; the
    frame shrinks to avoid blank corners (on by default). Needs the crop stored as a centre point on the original

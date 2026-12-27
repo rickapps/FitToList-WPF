@@ -119,7 +119,14 @@ public partial class PhotoLineViewModel(IImageProcessor processor, SavedCopiesSt
         Show(describe(null, false));
         try
         {
-            await Task.Delay(Pause, update.Token);
+            // Most waits are cut short by the next edit, so that isn't an exception: they would fill the debugger's output.
+            await Task.Delay(Pause, update.Token).ConfigureAwait(
+                ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            if (update.IsCancellationRequested)
+            {
+                return;
+            }
+
             await _estimating.WaitAsync(update.Token);
             CopyEstimate estimate;
             try

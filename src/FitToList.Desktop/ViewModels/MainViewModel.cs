@@ -76,6 +76,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PositionText))]
     [NotifyPropertyChangedFor(nameof(Message))]
+    [NotifyPropertyChangedFor(nameof(IsTipVisible))]
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
     [NotifyCanExecuteChangedFor(nameof(PreviousCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
@@ -184,6 +185,19 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ChangeCopyCommand))]
     [NotifyCanExecuteChangedFor(nameof(BatchResizeCommand))]
     private bool _isBusy;
+
+    // ---- The tip above the photo ----
+
+    /// <summary>Shown with every photo until the user clicks "Got it".</summary>
+    public bool IsTipVisible => _settings.ShowTip && CurrentPhoto is not null;
+
+    [RelayCommand]
+    private void DismissTip()
+    {
+        _settings = _settings with { ShowTip = false };
+        _settingsStore.Save(_settings);
+        OnPropertyChanged(nameof(IsTipVisible));
+    }
 
     // ---- When there is no photo to show ----
 
@@ -771,14 +785,11 @@ public partial class MainViewModel : ObservableObject
         _savedMessageTimer?.Cancel();
         var timer = _savedMessageTimer = new CancellationTokenSource();
         SavedMessage = message;
-        try
+        await Task.Delay(TimeSpan.FromSeconds(4), timer.Token).ConfigureAwait(
+            ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        if (!timer.IsCancellationRequested) // otherwise a newer message took its place
         {
-            await Task.Delay(TimeSpan.FromSeconds(4), timer.Token);
             SavedMessage = null;
-        }
-        catch (OperationCanceledException)
-        {
-            // A newer message took its place.
         }
     }
 

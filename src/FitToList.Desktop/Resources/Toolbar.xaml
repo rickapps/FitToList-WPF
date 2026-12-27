@@ -49,6 +49,15 @@
                         <Trigger Property="Text" Value="{x:Null}">
                             <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
                         </Trigger>
+                        <!-- Short of room; in the "..." menu there is always room for the word. -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="CanDropText" Value="True" />
+                                <Condition Property="controls:CommandBar.IsCompact" Value="True" />
+                                <Condition Property="ToolBar.IsOverflowItem" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
+                        </MultiTrigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Highlight" Property="Background" Value="#14000000" />
                         </Trigger>

@@ -9,7 +9,7 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="{Binding WindowTitle}"
-        Width="1100" Height="720" MinWidth="960" MinHeight="600"
+        Width="1200" Height="760" MinWidth="960" MinHeight="600"
         AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
 
     <Window.InputBindings>
@@ -85,25 +85,24 @@
     </Window.Resources>
 
     <DockPanel>
-        <!-- TODO: Straighten… (after Turn right) and Help (after Settings), once they exist.
-             TODO: when narrow, drop the words from the less-used buttons before using the overflow menu. -->
-        <DockPanel DockPanel.Dock="Top" Margin="10,4,10,8">
+        <!-- TODO: Straighten… (after Turn right) and Help (after Settings), once they exist. -->
+        <controls:CommandBar DockPanel.Dock="Top" Margin="10,4,10,8">
             <controls:CommandButton DockPanel.Dock="Right" Icon="{StaticResource SettingsIcon}" Text="Settings"
-                                    Command="{Binding OpenSettingsCommand}" />
+                                    CanDropText="True" Command="{Binding OpenSettingsCommand}" ToolTip="Settings" />
             <ToolBar Style="{StaticResource CommandToolBar}">
                 <controls:CommandButton Icon="{StaticResource OpenIcon}" Text="Open photos"
                                         Command="{Binding OpenFolderCommand}" ToolTip="Open a folder of photos (Ctrl+O)" />
                 <Border Style="{StaticResource ToolbarSeparator}" />
                 <controls:CommandButton Icon="{StaticResource TurnLeftIcon}" Text="Turn left"
-                                        Command="{Binding RotateLeftCommand}" ToolTip="Ctrl+L" />
+                                        Command="{Binding RotateLeftCommand}" ToolTip="Turn left (Ctrl+L)" />
                 <controls:CommandButton Icon="{StaticResource TurnRightIcon}" Text="Turn right"
-                                        Command="{Binding RotateRightCommand}" ToolTip="Ctrl+R" />
-                <controls:CommandButton Icon="{StaticResource MirrorIcon}" Text="Mirror"
-                                        Command="{Binding MirrorCommand}" ToolTip="Swap left and right" />
-                <controls:CommandButton Icon="{StaticResource UpsideDownIcon}" Text="Upside down"
-                                        Command="{Binding FlipCommand}" ToolTip="Swap top and bottom" />
-                <controls:CommandButton Icon="{StaticResource StartOverIcon}" Text="Start over"
-                                        Command="{Binding StartOverCommand}" ToolTip="Undo everything you've done to this photo" />
+                                        Command="{Binding RotateRightCommand}" ToolTip="Turn right (Ctrl+R)" />
+                <controls:CommandButton Icon="{StaticResource MirrorIcon}" Text="Mirror" CanDropText="True"
+                                        Command="{Binding MirrorCommand}" ToolTip="Mirror: swap left and right" />
+                <controls:CommandButton Icon="{StaticResource UpsideDownIcon}" Text="Upside down" CanDropText="True"
+                                        Command="{Binding FlipCommand}" ToolTip="Upside down: swap top and bottom" />
+                <controls:CommandButton Icon="{StaticResource StartOverIcon}" Text="Start over" CanDropText="True"
+                                        Command="{Binding StartOverCommand}" ToolTip="Start over: undo everything you've done to this photo" />
                 <Border Style="{StaticResource ToolbarSeparator}" />
                 <StackPanel Orientation="Horizontal" Margin="4,0" ToolBar.OverflowMode="Never">
                     <controls:CommandButton Style="{StaticResource AccentCommandButton}" CornerRadius="6,0,0,6" Padding="14,0"
@@ -119,14 +118,14 @@
                                         Command="{Binding BatchResizeCommand}"
                                         ToolTip="Save smaller copies of all the photos in this folder" />
             </ToolBar>
-        </DockPanel>
+        </controls:CommandBar>
 
         <Grid>
             <views:WelcomeView Visibility="{Binding HasNoFolder, Converter={StaticResource BoolToVisibility}}" />
 
-            <Grid Visibility="{Binding HasFolder, Converter={StaticResource BoolToVisibility}}">
+            <Grid Visibility="{Binding HasFolder, Converter={StaticResource BoolToVisibility}}" SizeChanged="OnFolderViewSizeChanged">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="280" MinWidth="220" />
+                    <ColumnDefinition x:Name="ListColumn" Width="280" MinWidth="220" />
                     <ColumnDefinition Width="4" />
                     <ColumnDefinition Width="*" MinWidth="200" />
                 </Grid.ColumnDefinitions>
@@ -153,7 +152,8 @@
                              AutomationProperties.Name="Photos" />
                 </DockPanel>
 
-                <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" />
+                <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent"
+                              DragCompleted="OnListResized" />
 
                 <DockPanel Grid.Column="2">
                     <!-- TODO: Fit / Actual size on the right, with zoom. -->
@@ -188,6 +188,22 @@
                                     AutomationProperties.Name="Next" MinWidth="96" />
                         </StackPanel>
                     </Grid>
+
+                    <Border DockPanel.Dock="Top" Margin="16,8,16,0" Padding="14,6,6,6" CornerRadius="6"
+                            Background="#EAF2FB" BorderBrush="#C7DCF2" BorderThickness="1"
+                            Visibility="{Binding IsTipVisible, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel>
+                            <Grid Width="20" Height="20" Margin="0,0,12,0">
+                                <Ellipse Fill="{DynamicResource AccentFillColorDefaultBrush}" />
+                                <Path Data="M10 9.2v5 M10 6v0.1" Stroke="White" StrokeThickness="2"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            </Grid>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Got it" FontSize="13"
+                                    Margin="12,0,4,0" ToolTip="Don't show this tip again"
+                                    Command="{Binding DismissTipCommand}" />
+                            <TextBlock FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"><Bold>Tip:</Bold> Drag across the photo to keep just part of it. When it looks right, click <Bold>Save copy</Bold> or double-click the photo. Your original is never changed.</TextBlock>
+                        </DockPanel>
+                    </Border>
                     <views:PhotoLineView DockPanel.Dock="Top" />
                     <views:ImageEditorView Margin="12,0,16,0" />
                 </DockPanel>
